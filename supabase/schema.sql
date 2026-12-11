@@ -1,0 +1,138 @@
+-- =====================================================================
+-- App de inscrições do Instituto Cultural Umbandar — estrutura do banco
+-- Já aplicado no projeto Supabase "instituto-umbandar".
+-- Guardado aqui como referência (Supabase → SQL Editor, se precisar recriar).
+-- =====================================================================
+
+create extension if not exists pgcrypto;
+
+-- Coordenação: quem administra o app (pelo e-mail da conta Google)
+create table if not exists public.coordenacao (
+  email     text primary key check (email = lower(email)),
+  nome      text not null default '',
+  ativo     boolean not null default true,
+  criado_em timestamptz not null default now()
+);
+
+-- Cursos. aberto = turma aberta para inscrição; fechado = aparece como curso de interesse
+create table if not exists public.cursos (
+  id         uuid primary key default gen_random_uuid(),
+  nome       text not null,
+  descricao  text not null default '',
+  inicio     date,
+  horario    text not null default '',
+  modalidade text not null default 'Presencial',
+  local      text not null default '',
+  valor      numeric(10,2) not null default 0,
+  vagas      integer not null default 0 check (vagas >= 0),
+  requisitos text not null default '',
+  entrevista boolean not null default false,
+  aberto     boolean not null default false,
+  ordem      integer not null default 999,
+  criado_em  timestamptz not null default now()
+);
+
+-- Dados de cada pessoa (uma linha por conta Google)
+create table if not exists public.alunos (
+  user_id       uuid primary key references auth.users(id) on delete cascade,
+  email         text not null default '',
+  nome          text not null default '',
+  whatsapp      text not null default '',
+  endereco      text not null default '',
+  ja_fez        text not null default '',
+  como          text not null default '',
+  criado_em     timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+
+-- Inscrições (turma aberta) e interesses (curso ainda sem data)
+create table if not exists public.inscricoes (
+  id        uuid primary key default gen_random_uuid(),
+  user_id   uuid not null references public.alunos(user_id) on delete cascade,
+  curso_id  uuid not null references public.cursos(id) on delete cascade,
+  tipo      text not null check (tipo in ('inscricao','interesse')),
+  status    text not null default 'Nova' check (status in ('Nova','Confirmada','Paga','Lista de espera','Cancelada','Interesse','Avisado')),
+  obs       text not null default '',
+  criado_em timestamptz not null default now(),
+  unique (user_id, curso_id, tipo)
+);
+create index if not exists inscricoes_curso_idx on public.inscricoes (curso_id);
+create index if not exists inscricoes_criado_idx on public.inscricoes (criado_em desc);
+
+-- ---------- Funções de apoio ----------
+create or replace function public.meu_email() returns text
+language sql stable set search_path = '' as $$
+  select lower(coalesce(auth.jwt() ->> 'email', ''))
+$$;
+
+create or replace function public.eh_coord() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.coordenacao where email = public.meu_email() and ativo)
+$$;
+
+create or replace function public.curso_aberto(p uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select aberto from public.cursos where id = p), false)
+$$;
+
+revoke all on function public.eh_coord() from public, anon;
+revoke all on function public.curso_aberto(uuid) from public, anon;
+grant execute on function public.eh_coord() to authenticated;
+grant execute on function public.curso_aberto(uuid) to authenticated;
+
+-- ---------- Regras de acesso (Row Level Security) ----------
+alter table public.coordenacao enable row level security;
+alter table public.cursos      enable row level security;
+alter table public.alunos      enable row level security;
+alter table public.inscricoes  enable row level security;
+
+create policy coord_ler on public.coordenacao for select to authenticated using (public.eh_coord() or email = public.meu_email());
+create policy coord_admin on public.coordenacao for all to authenticated using (public.eh_coord()) with check (public.eh_coord());
+
+-- Cursos: todos veem (até antes de entrar), só a coordenação altera
+create policy cursos_ler on public.cursos for select to anon, authenticated using (true);
+create policy cursos_admin on public.cursos for all to authenticated using (public.eh_coord()) with check (public.eh_coord());
+
+-- Alunos: cada um vê e edita só os próprios dados; a coordenação vê todos
+create policy alunos_ler on public.alunos for select to authenticated using (user_id = (select auth.uid()) or public.eh_coord());
+create policy alunos_criar on public.alunos for insert to authenticated with check (user_id = (select auth.uid()));
+create policy alunos_editar on public.alunos for update to authenticated using (user_id = (select auth.uid()) or public.eh_coord()) with check (user_id = (select auth.uid()) or public.eh_coord());
+create policy alunos_apagar on public.alunos for delete to authenticated using (public.eh_coord());
+
+-- Inscrições: o aluno cria as suas (inscrição só em turma aberta, sempre com status inicial),
+-- vê as suas e pode tirar um interesse; status só a coordenação muda
+create policy insc_ler on public.inscricoes for select to authenticated using (user_id = (select auth.uid()) or public.eh_coord());
+create policy insc_criar on public.inscricoes for insert to authenticated with check (
+  public.eh_coord() or (
+    user_id = (select auth.uid()) and (
+      (tipo = 'interesse' and status = 'Interesse') or
+      (tipo = 'inscricao' and status = 'Nova' and public.curso_aberto(curso_id))
+    )
+  )
+);
+create policy insc_editar on public.inscricoes for update to authenticated using (public.eh_coord()) with check (public.eh_coord());
+create policy insc_apagar on public.inscricoes for delete to authenticated using (public.eh_coord() or (user_id = (select auth.uid()) and tipo = 'interesse'));
+
+revoke all on public.coordenacao, public.alunos, public.inscricoes from anon;
+revoke insert, update, delete on public.cursos from anon;
+grant select on public.cursos to anon;
+
+-- Atualização em tempo real para a coordenação
+do $$ begin
+  begin alter publication supabase_realtime add table public.inscricoes; exception when others then null; end;
+  begin alter publication supabase_realtime add table public.cursos; exception when others then null; end;
+end $$;
+
+-- ---------- Coordenação inicial ----------
+insert into public.coordenacao (email, nome) values
+  ('capelatodigital@gmail.com', 'Felipe Capelato'),
+  ('sacerdotefelipecapelato@gmail.com', 'Felipe Capelato')
+on conflict (email) do nothing;
+
+-- ---------- Os 16 cursos livres (rodar uma vez só) ----------
+-- insert into public.cursos (nome, ordem) values
+--   ('Rezas e Benzimentos', 1), ('Ervas na Umbanda – Módulo 1', 2), ('Ervas na Umbanda – Módulo 2', 3),
+--   ('Ervas na Umbanda – Módulo 3', 4), ('Ervas na Umbanda – Módulo 4', 5), ('Workshop Vivencial de Jurema', 6),
+--   ('Mandingas de Pretos Velhos', 7), ('Workshop - Patuás na Umbanda', 8), ('Workshop - Cores, Guias e Colares', 9),
+--   ('Mistérios de Zé (Zé Pelintra)', 10), ('Exu e o Mistério Tranca Ruas', 11), ('Pombagira - O Sagrado Feminino', 12),
+--   ('Exu Mirim - o Enigma', 13), ('Workshop - Exu do Ouro', 14), ('Magia do Ponto Riscado e Pembas', 15), ('Magia Divina', 16);

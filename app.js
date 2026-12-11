@@ -1,0 +1,361 @@
+// App de inscrições do Instituto Cultural Umbandar
+// Login com Google (Supabase Auth). Regras de acesso ficam no banco: supabase/schema.sql
+'use strict';
+const VERSAO = '1.0.0';
+
+const sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
+});
+
+const S = {
+  cursos: [], user: null, aluno: null, minhas: [], coord: false, carregado: false, erro: false,
+  insc: [], equipe: [], sel: null, int: new Set(), enviado: null, busy: false,
+  fCurso: 'Todos', fStatus: 'Todos', fInt: 'Todos', busca: '', confirm: null
+};
+const STATUS = ['Nova', 'Confirmada', 'Paga', 'Lista de espera', 'Cancelada'];
+const ST_INT = ['Interesse', 'Avisado'];
+const COMO = ['Instagram', 'Indicação de amigo', 'WhatsApp', 'Já frequento o Umbandar', 'Google', 'Outro'];
+const MODS = ['Presencial', 'Online ao vivo', 'Online gravado', 'Híbrido'];
+const VIEWS = ['inscrever', 'inscritos', 'interesses', 'cursos', 'resumo', 'equipe'];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = n => (+n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const num = v => { let s = String(v ?? '').trim().replace(/\s|R\$/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const n = parseFloat(s); return isNaN(n) ? 0 : n; };
+const pad = n => String(n).padStart(2, '0');
+const dataBR = s => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-'); return d ? `${d}/${m}/${y}` : s; };
+const dh = s => { const d = new Date(s); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const pcls = s => 'p-' + String(s).split(' ')[0];
+const fone = s => String(s || '').replace(/\D/g, '');
+const wa = s => { let n = fone(s); if (n.length <= 11) n = '55' + n; return 'https://wa.me/' + n; };
+const opts = (a, sel) => a.map(o => `<option${o === sel ? ' selected' : ''}>${esc(o)}</option>`).join('');
+const curso = id => S.cursos.find(c => c.id === id);
+const abertos = () => S.cursos.filter(c => c.aberto);
+const fechados = () => S.cursos.filter(c => !c.aberto);
+const view = () => { const h = location.hash.slice(1); return S.coord && VIEWS.includes(h) ? h : 'inscrever'; };
+function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3000); }
+function erroMsg(e) { console.error(e); return 'Não foi possível salvar. Verifique a internet e tente de novo.'; }
+const GOOGLE = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+
+// Guarda a escolha antes de ir para o Google, para não perder na volta
+function guardarEscolha() { try { sessionStorage.setItem('umb-sel', JSON.stringify({ sel: S.sel, int: [...S.int] })); } catch (e) {} }
+function recuperarEscolha() { try { const v = JSON.parse(sessionStorage.getItem('umb-sel') || 'null'); if (v) { S.sel = v.sel; S.int = new Set(v.int || []); } sessionStorage.removeItem('umb-sel'); } catch (e) {} }
+
+async function entrar() {
+  guardarEscolha();
+  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } });
+  if (error) toast('Não foi possível abrir o login do Google.');
+}
+async function sair() { await sb.auth.signOut(); location.hash = ''; }
+
+/* ================= Tela do aluno ================= */
+function metaCurso(c) {
+  return [c.inicio ? `<span>Início <b>${esc(dataBR(c.inicio))}</b></span>` : '', c.horario ? `<span>${esc(c.horario)}</span>` : '', c.modalidade ? `<span>${esc(c.modalidade)}</span>` : '',
+    +c.valor ? `<span><b>${brl(c.valor)}</b></span>` : '<span><b>Gratuito</b></span>', c.vagas ? `<span>${+c.vagas} vagas</span>` : ''].join('');
+}
+function vInscrever() {
+  if (S.enviado) {
+    const e = S.enviado, ints = e.interesses || [];
+    return `<section class="panel done"><div class="big">Inscrição recebida!</div><p class="lead" style="margin:12px auto 0">Obrigado, ${esc(e.nome.split(' ')[0])}. ${e.cursoNome ? `Sua inscrição em <b>${esc(e.cursoNome)}</b> foi registrada. ` : ''}${ints.length ? `Anotamos seu interesse em <b>${ints.map(esc).join(', ')}</b>. ` : ''}${e.cursoNome ? `A coordenação vai falar com você pelo WhatsApp ${esc(e.whatsapp)} para confirmar a vaga e o pagamento.` : `Enviaremos as datas e horários pelo WhatsApp ${esc(e.whatsapp)} assim que forem liberados.`}</p><p class="lead" style="margin:10px auto 18px">Axé!</p><button class="btn" data-act="nova">Voltar</button></section>`;
+  }
+  const cs = abertos(), fs = fechados();
+  const jaInsc = new Set(S.minhas.filter(m => m.tipo === 'inscricao' && m.status !== 'Cancelada').map(m => m.curso_id));
+  const jaInt = new Set(S.minhas.filter(m => m.tipo === 'interesse').map(m => m.curso_id));
+  const lista = cs.map(c => { const ja = jaInsc.has(c.id); return `<button type="button" class="curso${S.sel === c.id ? ' on' : ''}" data-act="sel" data-id="${esc(c.id)}" ${ja ? 'disabled' : ''}><span class="radio"></span><div class="nm">${esc(c.nome)}</div><div class="meta">${metaCurso(c)}</div>${c.descricao ? `<div class="ds">${esc(c.descricao)}</div>` : ''}${c.local ? `<div class="ds">Local: ${esc(c.local)}</div>` : ''}${c.requisitos ? `<div class="ds">${esc(c.requisitos)}</div>` : ''}${ja ? '<div class="ds"><b>Você já está inscrito.</b></div>' : ''}</button>`; }).join('');
+  const ints = fs.map(c => { const ja = jaInt.has(c.id), on = S.int.has(c.id); return `<button type="button" class="int${on ? ' on' : ''}${ja ? ' on ja' : ''}" data-act="int" data-id="${esc(c.id)}" aria-pressed="${on || ja}" ${ja ? 'disabled title="Já marcado"' : ''}><span class="box"></span>${esc(c.nome)}</button>`; }).join('');
+  const meus = S.minhas.map(m => ({ ...m, nome: (curso(m.curso_id) || {}).nome || 'Curso' }));
+  const c = curso(S.sel), n = S.int.size;
+  const a = S.aluno || {}, meta = (S.user && S.user.user_metadata) || {};
+  const d = { nome: a.nome || meta.full_name || meta.name || '', email: a.email || (S.user && S.user.email) || '', whatsapp: a.whatsapp || '', endereco: a.endereco || '', ja_fez: a.ja_fez || '', como: a.como || '' };
+
+  let form;
+  if (!S.user) {
+    form = `<section class="panel stack" id="finsc"><h2 style="margin:0">2. Entre com sua conta Google</h2>
+      ${c || n ? `<div class="sub" style="color:var(--accent);font-weight:700">${c ? 'Inscrição: ' + esc(c.nome) : ''}${c && n ? '<br>' : ''}${n ? `Interesse em ${n} ${n > 1 ? 'cursos' : 'curso'}` : ''}</div>` : ''}
+      <p class="lead" style="margin:0">Para enviar sua inscrição, entre com sua conta Google. Assim você acompanha seus cursos e não precisa preencher tudo de novo.</p>
+      <button type="button" class="google" data-act="entrar">${GOOGLE}Entrar com Google</button>
+      <p class="sub" style="margin:0">Usamos apenas seu nome e e-mail do Google para identificar sua inscrição.</p></section>`;
+  } else {
+    form = `<form class="panel stack" id="finsc"><h2 style="margin:0">2. Seus dados</h2>
+   ${c || n ? `<div class="sub" style="color:var(--accent);font-weight:700">${c ? 'Inscrição: ' + esc(c.nome) : ''}${c && n ? '<br>' : ''}${n ? `Interesse em ${n} ${n > 1 ? 'cursos' : 'curso'}` : ''}</div>` : '<div class="sub">Escolha ao lado os cursos que você tem interesse.</div>'}
+   <div class="field"><label for="i_nome">Nome completo</label><input id="i_nome" required autocomplete="name" value="${esc(d.nome)}"></div>
+   <div class="row"><div class="field"><label for="i_wpp">Telefone com WhatsApp</label><input id="i_wpp" required inputmode="tel" autocomplete="tel" placeholder="(11) 90000-0000" value="${esc(d.whatsapp)}"></div>
+   <div class="field"><label for="i_mail">E-mail</label><input id="i_mail" type="email" value="${esc(d.email)}" readonly></div></div>
+   ${c ? `<div class="field"><label for="i_end">Endereço completo</label><textarea id="i_end" rows="2" autocomplete="street-address" placeholder="Rua ou Av., número, complemento, bairro, cidade, estado, CEP">${esc(d.endereco)}</textarea></div>` : ''}
+   <div class="field"><span class="lbl">Já fez algum curso no Umbandar?</span><div class="row" style="gap:8px">${['Sim', 'Não'].map(o => `<label class="check" style="flex:0 0 auto"><input type="radio" name="i_ja" value="${o}" ${d.ja_fez === o ? 'checked' : ''}> ${o}</label>`).join('')}</div></div>
+   <div class="field"><label for="i_como">Como conheceu o Umbandar?</label><select id="i_como"><option value="">Selecione</option>${opts(COMO, d.como)}</select></div>
+   <div class="field"><label for="i_obs">Dúvidas ou perguntas (opcional)</label><textarea id="i_obs" rows="2"></textarea></div>
+   ${c ? `<label class="check"><input type="checkbox" id="i_ciente"> Estou ciente de que a inscrição não garante a vaga. A coordenação entra em contato para confirmar${c.entrevista ? ' e agendar a entrevista' : ''}.</label>` : ''}
+   <label class="check"><input type="checkbox" id="i_ok"> Autorizo o Instituto Umbandar a usar meus dados para contato sobre os cursos.</label>
+   <button class="btn pri wide" ${(c || n) && !S.busy ? '' : 'disabled'}>${S.busy ? 'Enviando…' : c ? 'Enviar inscrição' : 'Enviar'}</button>
+  </form>`;
+  }
+  return `<div class="head"><div><p class="kick">Cursos livres</p><h1>Faça sua inscrição</h1><p class="lead">Escolha os cursos que você quer fazer, preencha seus dados e a coordenação do Instituto entra em contato com você.</p></div></div>
+ ${meus.length ? `<section class="panel" style="margin-bottom:18px"><h2>Seus cursos</h2><div class="list">${meus.map(m => `<div class="item"><div class="main nm">${esc(m.nome)}</div><span class="pill ${pcls(m.status)}">${esc(m.status === 'Avisado' ? 'Interesse' : m.status)}</span></div>`).join('')}</div></section>` : ''}
+ <div class="grid2">
+  <section>${cs.length ? `<h2>Turmas abertas</h2><div class="cursos" style="margin-bottom:22px">${lista}</div>` : ''}
+   ${fs.length ? `<h2>${cs.length ? 'Outros cursos' : '1. Escolha o curso'}</h2><div class="aviso">Marque os cursos que você tem interesse em fazer, quantos quiser. <b>Enviaremos as datas e horários assim que forem liberados.</b></div><div class="ints">${ints}</div>` : ''}
+   ${!cs.length && !fs.length ? '<div class="panel empty"><b>Nenhum curso no momento</b>Acompanhe o Instagram @institutoumbandar.</div>' : ''}</section>
+  ${form}
+ </div>`;
+}
+
+async function enviar(ev) {
+  ev.preventDefault();
+  const c = curso(S.sel); const ids = [...S.int].filter(curso);
+  if ((!c && !ids.length) || S.busy || !S.user) return;
+  const g = id => { const e = $(id); return e ? e.value.trim() : ''; };
+  const d = { nome: g('#i_nome'), whatsapp: g('#i_wpp'), ja_fez: (document.querySelector('input[name=i_ja]:checked') || {}).value || '', como: $('#i_como').value };
+  const obs = g('#i_obs');
+  if (c) d.endereco = g('#i_end');
+  if (!d.nome || fone(d.whatsapp).length < 10) { toast('Confira o nome e o WhatsApp com DDD'); return; }
+  if (c && (!d.endereco || !d.ja_fez)) { toast('Preencha o endereço e se já fez curso'); return; }
+  if (!$('#i_ok').checked || (c && !$('#i_ciente').checked)) { toast(c ? 'Marque as duas confirmações para enviar' : 'Marque a autorização para enviar'); return; }
+  S.busy = true; render();
+  try {
+    const { error: e1 } = await sb.from('alunos').upsert({ user_id: S.user.id, email: S.user.email || '', ...d, atualizado_em: new Date().toISOString() });
+    if (e1) throw e1;
+    const rows = [];
+    if (c) rows.push({ user_id: S.user.id, curso_id: c.id, tipo: 'inscricao', status: 'Nova', obs });
+    ids.forEach(id => rows.push({ user_id: S.user.id, curso_id: id, tipo: 'interesse', status: 'Interesse', obs }));
+    const { error: e2 } = await sb.from('inscricoes').upsert(rows, { onConflict: 'user_id,curso_id,tipo', ignoreDuplicates: true });
+    if (e2) throw e2;
+    S.enviado = { nome: d.nome, whatsapp: d.whatsapp, cursoNome: c ? c.nome : '', interesses: ids.map(i => curso(i).nome) };
+    S.sel = null; S.int = new Set(); scrollTo(0, 0);
+    await carregarMeus();
+  } catch (err) { toast(erroMsg(err)); }
+  S.busy = false; render();
+}
+
+/* ================= Coordenação ================= */
+const aluno = i => i.alunos || {};
+function filtrar(tipo, fCurso, fStatus) {
+  const q = S.busca.toLowerCase();
+  return S.insc.filter(i => i.tipo === tipo && (fCurso === 'Todos' || i.curso_id === fCurso) && (!fStatus || fStatus === 'Todos' || i.status === fStatus) &&
+    (!q || [aluno(i).nome, aluno(i).whatsapp, aluno(i).email, aluno(i).endereco].join(' ').toLowerCase().includes(q)));
+}
+function linha(i, sts) {
+  const a = aluno(i), conf = S.confirm === i.id;
+  return `<div class="item"><div class="main"><div class="nm">${esc(a.nome || a.email)} <span class="pill ${pcls(i.status)}">${esc(i.status)}</span></div>
+  <div class="sub">${esc((curso(i.curso_id) || {}).nome || '—')} · ${dh(i.criado_em)}</div>
+  <div class="sub">${esc(a.whatsapp)}${a.email ? ' · ' + esc(a.email) : ''}${a.ja_fez ? ' · já fez curso: ' + esc(a.ja_fez) : ''}${a.como ? ' · veio por ' + esc(a.como) : ''}</div>
+  ${i.tipo === 'inscricao' && a.endereco ? `<div class="sub">${esc(a.endereco)}</div>` : ''}${i.obs ? `<div class="sub">Dúvida: ${esc(i.obs)}</div>` : ''}</div>
+  <div class="acts"><select data-act="status" data-id="${esc(i.id)}" aria-label="Status">${opts(sts, i.status)}</select>
+  ${a.whatsapp ? `<a class="btn sm" href="${wa(a.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+  <button class="btn sm danger" data-act="excluir" data-id="${esc(i.id)}">${conf ? 'Confirmar' : 'Excluir'}</button></div></div>`;
+}
+function chipsCursos(tipo, atual, act) {
+  const cont = {}; S.insc.filter(i => i.tipo === tipo).forEach(i => cont[i.curso_id] = (cont[i.curso_id] || 0) + 1);
+  return `<div class="chips"><button class="chip${atual === 'Todos' ? ' on' : ''}" data-act="${act}" data-c="Todos">Todos os cursos</button>${S.cursos.filter(c => cont[c.id]).map(c => `<button class="chip${atual === c.id ? ' on' : ''}" data-act="${act}" data-c="${esc(c.id)}">${esc(c.nome)} · ${cont[c.id]}</button>`).join('')}</div>`;
+}
+function vInscritos() {
+  const fs = filtrar('inscricao', S.fCurso, S.fStatus), tot = S.insc.filter(i => i.tipo === 'inscricao').length;
+  return `<div class="head"><div><h1>Inscritos</h1><div class="sub">${fs.length} de ${tot} inscrições em turmas abertas</div></div><button class="btn" data-act="copiar" data-t="inscricao" ${fs.length ? '' : 'disabled'}>Copiar lista</button></div>
+  ${chipsCursos('inscricao', S.fCurso, 'fc')}
+  <div class="chips">${['Todos', ...STATUS].map(s => `<button class="chip${S.fStatus === s ? ' on' : ''}" data-act="fs" data-c="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+  <section class="panel"><div class="field" style="margin-bottom:8px"><input id="busca" placeholder="Buscar por nome, telefone, e-mail ou endereço" value="${esc(S.busca)}"></div>
+  <div class="list">${fs.map(i => linha(i, STATUS)).join('') || (tot ? '<div class="empty">Ninguém nesse filtro.</div>' : '<div class="empty"><b>Nenhuma inscrição ainda</b>As inscrições em turmas abertas aparecem aqui.</div>')}</div></section>`;
+}
+function vInteresses() {
+  const fs = filtrar('interesse', S.fInt), all = S.insc.filter(i => i.tipo === 'interesse');
+  return `<div class="head"><div><h1>Interesses</h1><div class="sub">Quem quer ser avisado quando abrir turma · ${new Set(all.map(i => i.user_id)).size} pessoas</div></div><button class="btn" data-act="copiar" data-t="interesse" ${fs.length ? '' : 'disabled'}>Copiar lista</button></div>
+  ${chipsCursos('interesse', S.fInt, 'fi')}
+  <section class="panel"><div class="field" style="margin-bottom:8px"><input id="busca" placeholder="Buscar por nome, telefone ou e-mail" value="${esc(S.busca)}"></div>
+  <div class="list">${fs.map(i => linha(i, ST_INT)).join('') || (all.length ? '<div class="empty">Ninguém nesse filtro.</div>' : '<div class="empty"><b>Nenhum interesse ainda</b>Quando alguém marcar cursos de interesse, aparece aqui.</div>')}</div></section>`;
+}
+function vCursos() {
+  const rows = S.cursos.map(c => {
+    const n = S.insc.filter(i => i.curso_id === c.id && i.tipo === 'inscricao' && i.status !== 'Cancelada').length;
+    const ni = S.insc.filter(i => i.curso_id === c.id && i.tipo === 'interesse').length; const conf = S.confirm === c.id;
+    return `<div class="item"><div class="main"><div class="nm">${esc(c.nome)} ${c.aberto ? '<span class="pill p-Aberto">Turma aberta</span>' : '<span class="pill p-Interesse">Só interesse</span>'}</div>
+    <div class="sub">${[c.inicio ? 'início ' + dataBR(c.inicio) : '', c.horario, c.modalidade, +c.valor ? brl(c.valor) : 'gratuito'].filter(Boolean).map(esc).join(' · ')}</div>
+    <div class="sub">${n} inscritos${c.vagas ? ' de ' + (+c.vagas) + ' vagas' : ''} · ${ni} interessados</div></div>
+    <div class="acts"><button class="btn sm" data-act="toggle" data-id="${esc(c.id)}">${c.aberto ? 'Fechar inscrições' : 'Abrir inscrições'}</button><button class="btn sm" data-act="editar" data-id="${esc(c.id)}">Editar</button><button class="btn sm danger" data-act="excluirC" data-id="${esc(c.id)}">${conf ? 'Confirmar' : 'Excluir'}</button></div></div>`;
+  }).join('');
+  return `<div class="head"><div><h1>Cursos</h1><div class="sub">Cursos com turma aberta recebem inscrição. Os outros aparecem como curso de interesse.</div></div><button class="btn pri" data-act="novo">Novo curso</button></div>
+  <section class="panel"><div class="list">${rows || '<div class="empty"><b>Nenhum curso cadastrado</b>Toque em “Novo curso”.</div>'}</div></section>`;
+}
+function barras(obj) {
+  const e = Object.entries(obj).sort((a, b) => b[1] - a[1]), m = e[0]?.[1] || 1;
+  return e.length ? e.map(([k, v]) => `<div class="brow"><div class="t"><span>${esc(k)}</span><b>${v}</b></div><div class="bar"><i style="width:${Math.max(3, v / m * 100)}%"></i></div></div>`).join('') : '<div class="empty">Sem dados ainda.</div>';
+}
+function vResumo() {
+  const ins = S.insc.filter(i => i.tipo === 'inscricao' && i.status !== 'Cancelada'), it = S.insc.filter(i => i.tipo === 'interesse');
+  const conf = ins.filter(i => i.status === 'Confirmada' || i.status === 'Paga').length;
+  const rec = ins.filter(i => i.status === 'Paga').reduce((s, i) => s + (+(curso(i.curso_id) || {}).valor || 0), 0);
+  const proc = {}; it.forEach(i => { const k = (curso(i.curso_id) || {}).nome || '—'; proc[k] = (proc[k] || 0) + 1; });
+  const como = {}; const vistos = new Set(); S.insc.forEach(i => { if (vistos.has(i.user_id)) return; vistos.add(i.user_id); const k = aluno(i).como || 'Não informado'; como[k] = (como[k] || 0) + 1; });
+  const ocup = S.cursos.filter(c => c.aberto).map(c => { const n = ins.filter(i => i.curso_id === c.id).length, t = +c.vagas || 0; return `<div class="brow"><div class="t"><span>${esc(c.nome)}</span><b>${n}${t ? ' / ' + t : ''}</b></div><div class="bar"><i style="width:${t ? Math.min(100, n / t * 100) : Math.min(100, n * 5)}%"></i></div></div>`; }).join('');
+  return `<div class="head"><h1>Resumo</h1></div>
+  <div class="tiles"><div class="tile"><div class="k">Inscrições ativas</div><div class="v">${ins.length}</div></div>
+  <div class="tile"><div class="k">Aguardando contato</div><div class="v">${ins.filter(i => i.status === 'Nova').length}</div></div>
+  <div class="tile"><div class="k">Confirmadas ou pagas</div><div class="v">${conf}</div></div>
+  <div class="tile"><div class="k">Recebido (status Paga)</div><div class="v">${brl(rec)}</div></div>
+  <div class="tile"><div class="k">Pessoas com interesse</div><div class="v">${new Set(it.map(i => i.user_id)).size}</div></div></div>
+  <div class="grid2"><section class="panel"><h2>Cursos mais procurados (interesse)</h2>${barras(proc)}${ocup ? `<h2 style="margin-top:18px">Ocupação das turmas abertas</h2>${ocup}` : ''}</section>
+  <section class="panel"><h2>Como conheceram o Umbandar</h2>${barras(como)}</section></div>`;
+}
+function vEquipe() {
+  const eu = (S.user.email || '').toLowerCase();
+  return `<div class="head"><div><h1>Equipe</h1><div class="sub">Quem entra com esses e-mails do Google vê as inscrições e administra os cursos.</div></div></div>
+  <section class="panel"><form class="row" id="feq" style="margin-bottom:12px"><div class="field" style="flex:3 1 220px"><label for="eq_mail">E-mail Google</label><input id="eq_mail" type="email" required placeholder="nome@gmail.com"></div><div class="field" style="flex:2 1 160px"><label for="eq_nome">Nome</label><input id="eq_nome"></div><button class="btn pri" style="flex:0 0 auto;align-self:end">Adicionar</button></form>
+  <div class="list">${S.equipe.map(p => `<div class="item"><div class="main"><div class="nm">${esc(p.nome || p.email)}${p.email === eu ? ' (você)' : ''}</div><div class="sub">${esc(p.email)}</div></div>${p.email === eu ? '' : `<button class="btn sm danger" data-act="tirarEq" data-id="${esc(p.email)}">${S.confirm === p.email ? 'Confirmar' : 'Remover'}</button>`}</div>`).join('')}</div></section>`;
+}
+
+/* ================= Render ================= */
+function render() {
+  const v = view();
+  $('#nav').hidden = !S.coord; document.body.classList.toggle('coord', S.coord);
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
+  const u = S.user, meta = (u && u.user_metadata) || {};
+  $('#conta').innerHTML = u ? `${meta.avatar_url ? `<img src="${esc(meta.avatar_url)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="nome">${esc((meta.full_name || u.email || '').split(' ')[0])}</span><button class="sair" data-act="sair">Sair</button>` : '';
+  if (!S.carregado) return;
+  const fe = document.activeElement, fid = fe && fe.id, pos = fid && fe.selectionStart;
+  const keep = {}; document.querySelectorAll('#finsc input,#finsc select,#finsc textarea,#feq input').forEach(e => { if (e.id) keep[e.id] = e.type === 'checkbox' ? e.checked : e.value; });
+  const ja = (document.querySelector('input[name=i_ja]:checked') || {}).value;
+  $('#app').innerHTML = (S.erro ? '<div class="banner">Não foi possível carregar os dados. Verifique a internet e recarregue a página.</div>' : '') +
+    ({ inscrever: vInscrever, inscritos: vInscritos, interesses: vInteresses, cursos: vCursos, resumo: vResumo, equipe: vEquipe }[v])();
+  for (const [k, val] of Object.entries(keep)) { const e = document.getElementById(k); if (e && !e.readOnly) { if (e.type === 'checkbox') e.checked = val; else e.value = val; } }
+  if (ja) { const e = document.querySelector(`input[name=i_ja][value="${ja}"]`); if (e) e.checked = true; }
+  if (fid) { const el = document.getElementById(fid); if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
+}
+
+/* ================= Modal de curso ================= */
+function abrirCurso(c) {
+  const e = c || { modalidade: 'Presencial', aberto: false }, m = $('#modal');
+  m.innerHTML = `<form class="box" id="fcur"><h1 style="font-size:40px">${c ? 'Editar curso' : 'Novo curso'}</h1>
+  <div class="field"><label for="c_nome">Nome do curso</label><input id="c_nome" required value="${esc(e.nome)}"></div>
+  <div class="field"><label for="c_desc">Descrição curta</label><textarea id="c_desc" rows="3" placeholder="O que o aluno vai aprender, para quem é…">${esc(e.descricao)}</textarea></div>
+  <div class="row"><div class="field"><label for="c_ini">Data de início</label><input id="c_ini" type="date" value="${esc(e.inicio || '')}"></div>
+  <div class="field"><label for="c_hor">Dias e horário</label><input id="c_hor" value="${esc(e.horario)}" placeholder="Ex.: Sábados, 14h às 17h"></div></div>
+  <div class="row"><div class="field"><label for="c_mod">Modalidade</label><select id="c_mod">${opts([...new Set([...MODS, e.modalidade])], e.modalidade)}</select></div>
+  <div class="field"><label for="c_loc">Local ou link</label><input id="c_loc" value="${esc(e.local)}" placeholder="Ex.: Mooca · SP"></div></div>
+  <div class="row"><div class="field"><label for="c_val">Valor (R$, vazio = gratuito)</label><input id="c_val" inputmode="decimal" value="${+e.valor ? String(e.valor).replace('.', ',') : ''}" placeholder="0,00"></div>
+  <div class="field"><label for="c_vag">Vagas (opcional)</label><input id="c_vag" inputmode="numeric" value="${+e.vagas || ''}"></div></div>
+  <div class="field"><label for="c_req">Requisitos e observações (opcional)</label><textarea id="c_req" rows="2" placeholder="Ex.: roupa branca, trazer material para anotações">${esc(e.requisitos)}</textarea></div>
+  <label class="check"><input type="checkbox" id="c_ent" ${e.entrevista ? 'checked' : ''}> Exige entrevista antes de confirmar a vaga</label>
+  <label class="check"><input type="checkbox" id="c_ab" ${e.aberto ? 'checked' : ''}> Turma aberta para inscrição (desmarcado = só lista de interesse)</label>
+  <div class="row" style="margin-top:6px"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">${c ? 'Salvar' : 'Cadastrar curso'}</button></div></form>`;
+  m.hidden = false; $('#c_nome').focus();
+  $('#fcur').onsubmit = async ev => {
+    ev.preventDefault();
+    const d = { nome: $('#c_nome').value.trim(), descricao: $('#c_desc').value.trim(), inicio: $('#c_ini').value || null, horario: $('#c_hor').value.trim(), modalidade: $('#c_mod').value, local: $('#c_loc').value.trim(),
+      valor: num($('#c_val').value), vagas: Math.max(0, Math.round(num($('#c_vag').value))), requisitos: $('#c_req').value.trim(), entrevista: $('#c_ent').checked, aberto: $('#c_ab').checked };
+    if (!d.nome) return;
+    if (!c) d.ordem = Math.max(0, ...S.cursos.map(x => +x.ordem || 0)) + 1;
+    const { error } = c ? await sb.from('cursos').update(d).eq('id', c.id) : await sb.from('cursos').insert(d);
+    if (error) { toast(erroMsg(error)); return; }
+    toast(c ? 'Curso atualizado' : 'Curso cadastrado'); fechar(); await carregarCursos();
+  };
+}
+function fechar() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
+
+/* ================= Ações ================= */
+document.addEventListener('submit', async ev => {
+  if (ev.target.id === 'finsc') return enviar(ev);
+  if (ev.target.id === 'feq') {
+    ev.preventDefault();
+    const email = $('#eq_mail').value.trim().toLowerCase(), nome = $('#eq_nome').value.trim();
+    if (!email) return;
+    const { error } = await sb.from('coordenacao').upsert({ email, nome, ativo: true });
+    if (error) { toast(erroMsg(error)); return; }
+    $('#eq_mail').value = ''; $('#eq_nome').value = ''; toast('Adicionado à equipe'); await carregarEquipe();
+  }
+});
+document.addEventListener('click', async ev => {
+  if (ev.target.id === 'modal') { fechar(); return; }
+  const b = ev.target.closest('[data-act]'); if (!b || b.tagName === 'SELECT') return;
+  const a = b.dataset.act, id = b.dataset.id;
+  if (!['excluir', 'excluirC', 'tirarEq'].includes(a)) S.confirm = null;
+  if (a === 'entrar') entrar();
+  else if (a === 'sair') sair();
+  else if (a === 'int') { S.int.has(id) ? S.int.delete(id) : S.int.add(id); render(); }
+  else if (a === 'sel') { S.sel = S.sel === id ? null : id; render(); if (S.sel && innerWidth <= 900) $('#finsc')?.scrollIntoView({ behavior: 'smooth' }); }
+  else if (a === 'nova') { S.enviado = null; render(); }
+  else if (a === 'fc') { S.fCurso = b.dataset.c; render(); }
+  else if (a === 'fs') { S.fStatus = b.dataset.c; render(); }
+  else if (a === 'fi') { S.fInt = b.dataset.c; render(); }
+  else if (a === 'novo') abrirCurso();
+  else if (a === 'editar') abrirCurso(curso(id));
+  else if (a === 'fechar') fechar();
+  else if (a === 'toggle') { const c = curso(id); const { error } = await sb.from('cursos').update({ aberto: !c.aberto }).eq('id', id); if (error) toast(erroMsg(error)); else { toast(c.aberto ? 'Inscrições fechadas' : 'Turma aberta para inscrição'); await carregarCursos(); } }
+  else if (a === 'excluir' || a === 'excluirC' || a === 'tirarEq') {
+    if (S.confirm !== id) { S.confirm = id; render(); return; } S.confirm = null;
+    const q = a === 'excluir' ? sb.from('inscricoes').delete().eq('id', id) : a === 'excluirC' ? sb.from('cursos').delete().eq('id', id) : sb.from('coordenacao').delete().eq('email', id);
+    const { error } = await q; if (error) { toast(erroMsg(error)); return; }
+    toast('Excluído'); a === 'excluir' ? await carregarAdmin() : a === 'excluirC' ? await carregarCursos() : await carregarEquipe();
+  }
+  else if (a === 'copiar') {
+    const t = b.dataset.t, cl = v => String(v || '').replace(/[\t\n]+/g, ' ');
+    const fs = t === 'inscricao' ? filtrar('inscricao', S.fCurso, S.fStatus) : filtrar('interesse', S.fInt);
+    const txt = 'Nome\tWhatsApp\tE-mail\tEndereço\tJá fez curso\tCurso\tStatus\tData\n' + fs.map(i => { const x = aluno(i); return [x.nome, x.whatsapp, x.email, x.endereco, x.ja_fez, (curso(i.curso_id) || {}).nome, i.status, dataBR(i.criado_em)].map(cl).join('\t'); }).join('\n');
+    try { await navigator.clipboard.writeText(txt); toast('Lista copiada – cole numa planilha'); } catch (e) { toast('Não foi possível copiar'); }
+  }
+});
+document.addEventListener('change', async ev => {
+  const t = ev.target;
+  if (t.dataset.act === 'status') {
+    const { error } = await sb.from('inscricoes').update({ status: t.value }).eq('id', t.dataset.id);
+    if (error) { toast(erroMsg(error)); return; }
+    const i = S.insc.find(x => x.id === t.dataset.id); if (i) i.status = t.value; toast('Status: ' + t.value); render();
+  }
+});
+document.addEventListener('input', ev => { if (ev.target.id === 'busca') { S.busca = ev.target.value; render(); } });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('#modal').hidden) fechar(); });
+addEventListener('hashchange', () => { S.confirm = null; S.busca = ''; render(); scrollTo(0, 0); });
+
+/* ================= Dados ================= */
+async function carregarCursos() {
+  const { data, error } = await sb.from('cursos').select('*').order('ordem').order('nome');
+  if (error) { S.erro = true; console.error(error); } else { S.cursos = data; S.erro = false; }
+  if (S.sel && !abertos().some(c => c.id === S.sel)) S.sel = null;
+  render();
+}
+async function carregarMeus() {
+  if (!S.user) { S.aluno = null; S.minhas = []; return; }
+  const [a, m] = await Promise.all([
+    sb.from('alunos').select('*').eq('user_id', S.user.id).maybeSingle(),
+    sb.from('inscricoes').select('id,curso_id,tipo,status,criado_em').eq('user_id', S.user.id)
+  ]);
+  S.aluno = a.data || null; S.minhas = m.data || [];
+}
+async function carregarAdmin() {
+  if (!S.coord) return;
+  const { data, error } = await sb.from('inscricoes').select('id,user_id,curso_id,tipo,status,obs,criado_em,alunos(nome,email,whatsapp,endereco,ja_fez,como)').order('criado_em', { ascending: false }).limit(5000);
+  if (!error) S.insc = data; render();
+}
+async function carregarEquipe() {
+  if (!S.coord) return;
+  const { data } = await sb.from('coordenacao').select('*').eq('ativo', true).order('nome'); S.equipe = data || []; render();
+}
+let canal = null, t0 = null;
+function tempoReal() {
+  if (canal || !S.coord) return;
+  canal = sb.channel('coord').on('postgres_changes', { event: '*', schema: 'public', table: 'inscricoes' }, () => { clearTimeout(t0); t0 = setTimeout(carregarAdmin, 600); })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'cursos' }, () => carregarCursos()).subscribe();
+}
+async function aoMudarSessao(session) {
+  const u = session ? session.user : null;
+  const mudou = (u && u.id) !== (S.user && S.user.id);
+  S.user = u; if (!mudou) { render(); return; }
+  S.coord = false; S.insc = [];
+  if (canal) { sb.removeChannel(canal); canal = null; }
+  if (u) {
+    recuperarEscolha();
+    const { data } = await sb.rpc('eh_coord'); S.coord = !!data;
+    await carregarMeus();
+    if (S.coord) { carregarAdmin(); carregarEquipe(); tempoReal(); }
+  }
+  render();
+}
+
+(async () => {
+  render();
+  const tm = setTimeout(() => { if (!S.carregado) { S.carregado = true; S.erro = true; render(); } }, 12000);
+  sb.auth.onAuthStateChange((_e, session) => { setTimeout(() => aoMudarSessao(session), 0); });
+  const { data } = await sb.auth.getSession();
+  await carregarCursos();
+  clearTimeout(tm); S.carregado = true;
+  await aoMudarSessao(data.session);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+})();
