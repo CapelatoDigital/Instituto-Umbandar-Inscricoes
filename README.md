@@ -51,8 +51,8 @@ O banco já está criado e com os 16 cursos. Faltam o login do Google e a public
 
 ### 3. Supabase: autorizar o endereço do site
 
-Em **Authentication → URL Configuration**:
-- **Site URL:** o endereço da Vercel
+Em **Authentication → URL Configuration** (já feito):
+- **Site URL:** https://inscricoes.institutoumbandar.com.br
 - **Redirect URLs:** adicione `https://SEU-ENDERECO.vercel.app/**`
 
 ### 4. Primeiro acesso
@@ -62,6 +62,29 @@ Em **Authentication → URL Configuration**:
 3. Divulgue o endereço do site (link da bio, WhatsApp, Stories).
 
 ---
+
+## Situação atual (11/12/2026)
+
+- Site no ar em **https://inscricoes.institutoumbandar.com.br** (também em instituto-umbandar-inscricoes.vercel.app).
+- Login Google em produção, marca verificada: a tela mostra "Instituto Umbandar".
+- Coordenação (aba Equipe): capelatodigital@gmail.com, sacerdotefelipecapelato@gmail.com, andregumieri@gmail.com, carolalencar.alencar@gmail.com.
+- Contato da Coordenação de Cursos: WhatsApp (11) 91348-7777. Chave Pix dos cursos: (11) 96321-7777.
+
+### Pendente: e-mail de confirmação para o aluno
+
+A função `enviar-confirmacao` (Supabase Edge Functions) já está publicada e o app já a chama após cada envio. Ela só manda e-mail quando estas etapas estiverem concluídas:
+
+1. **DNS na Cloudflare** (institutoumbandar.com.br) — registros do Resend:
+   - TXT `resend._domainkey` = valor mostrado em Resend → Domains → institutoumbandar.com.br
+   - CNAME `send` → `send.forge.rmta.net` (DNS only)
+   - CNAME `rsend` → `rsend-sae1.forge.rmta.net` (DNS only)
+   - TXT `_dmarc` = `v=DMARC1; p=none;` (só se ainda não existir)
+2. **Resend** (conta institutoumbandar@gmail.com): em Domains, clicar em verificar o domínio.
+3. **Resend → API Keys**: criar chave "App inscrições", permissão Sending access, domínio institutoumbandar.com.br.
+4. **Supabase → Edge Functions → Secrets**: criar o secret `RESEND_API_KEY` com essa chave.
+5. Testar: entrar no site, marcar um curso e enviar. O e-mail sai de `inscricoes@institutoumbandar.com.br`.
+
+Enquanto isso não estiver pronto, o app funciona normalmente e simplesmente não envia e-mail (a tela não promete e-mail).
 
 ## Quem pode o quê
 
