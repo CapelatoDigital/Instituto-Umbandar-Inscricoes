@@ -51,7 +51,7 @@ async function sair() { await sb.auth.signOut(); location.hash = ''; }
 /* ================= Tela do aluno ================= */
 function metaCurso(c) {
   return [c.inicio ? `<span>Início <b>${esc(dataBR(c.inicio))}</b></span>` : '', c.horario ? `<span>${esc(c.horario)}</span>` : '', c.modalidade ? `<span>${esc(c.modalidade)}</span>` : '',
-    +c.valor ? `<span><b>${brl(c.valor)}</b></span>` : '<span><b>Gratuito</b></span>', c.vagas ? `<span>${+c.vagas} vagas</span>` : ''].join('');
+    +c.valor ? `<span><b>${brl(c.valor)}</b></span>` : '', c.vagas ? `<span>${+c.vagas} vagas</span>` : ''].join('');
 }
 function vInscrever() {
   if (S.enviado) {
@@ -168,7 +168,7 @@ function vCursos() {
     const n = S.insc.filter(i => i.curso_id === c.id && i.tipo === 'inscricao' && i.status !== 'Cancelada').length;
     const ni = S.insc.filter(i => i.curso_id === c.id && i.tipo === 'interesse').length; const conf = S.confirm === c.id;
     return `<div class="item"><div class="main"><div class="nm">${esc(c.nome)} ${c.aberto ? '<span class="pill p-Aberto">Turma aberta</span>' : '<span class="pill p-Interesse">Só interesse</span>'}</div>
-    <div class="sub">${[c.inicio ? 'início ' + dataBR(c.inicio) : '', c.horario, c.modalidade, +c.valor ? brl(c.valor) : 'gratuito'].filter(Boolean).map(esc).join(' · ')}</div>
+    <div class="sub">${[c.inicio ? 'início ' + dataBR(c.inicio) : '', c.horario, c.modalidade, +c.valor ? brl(c.valor) : ''].filter(Boolean).map(esc).join(' · ')}</div>
     <div class="sub">${n} inscritos${c.vagas ? ' de ' + (+c.vagas) + ' vagas' : ''} · ${ni} interessados</div></div>
     <div class="acts"><button class="btn sm" data-act="toggle" data-id="${esc(c.id)}">${c.aberto ? 'Fechar inscrições' : 'Abrir inscrições'}</button><button class="btn sm" data-act="editar" data-id="${esc(c.id)}">Editar</button><button class="btn sm danger" data-act="excluirC" data-id="${esc(c.id)}">${conf ? 'Confirmar' : 'Excluir'}</button></div></div>`;
   }).join('');
@@ -230,7 +230,7 @@ function abrirCurso(c) {
   <div class="field"><label for="c_hor">Dias e horário</label><input id="c_hor" value="${esc(e.horario)}" placeholder="Ex.: Sábados, 14h às 17h"></div></div>
   <div class="row"><div class="field"><label for="c_mod">Modalidade</label><select id="c_mod">${opts([...new Set([...MODS, e.modalidade])], e.modalidade)}</select></div>
   <div class="field"><label for="c_loc">Local ou link</label><input id="c_loc" value="${esc(e.local)}" placeholder="Ex.: Mooca · SP"></div></div>
-  <div class="row"><div class="field"><label for="c_val">Valor (R$, vazio = gratuito)</label><input id="c_val" inputmode="decimal" value="${+e.valor ? String(e.valor).replace('.', ',') : ''}" placeholder="0,00"></div>
+  <div class="row"><div class="field"><label for="c_val">Valor (R$)</label><input id="c_val" inputmode="decimal" value="${+e.valor ? String(e.valor).replace('.', ',') : ''}" placeholder="0,00"></div>
   <div class="field"><label for="c_vag">Vagas (opcional)</label><input id="c_vag" inputmode="numeric" value="${+e.vagas || ''}"></div></div>
   <div class="field"><label for="c_req">Requisitos e observações (opcional)</label><textarea id="c_req" rows="2" placeholder="Ex.: roupa branca, trazer material para anotações">${esc(e.requisitos)}</textarea></div>
   <label class="check"><input type="checkbox" id="c_ent" ${e.entrevista ? 'checked' : ''}> Exige entrevista antes de confirmar a vaga</label>
