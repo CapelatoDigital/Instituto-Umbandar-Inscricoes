@@ -56,7 +56,7 @@ function metaCurso(c) {
 function vInscrever() {
   if (S.enviado) {
     const e = S.enviado, ints = e.interesses || [];
-    return `<section class="panel done"><div class="big">Inscrição recebida!</div><p class="lead" style="margin:12px auto 0">Obrigado, ${esc(e.nome.split(' ')[0])}. ${e.cursoNome ? `Sua inscrição em <b>${esc(e.cursoNome)}</b> foi registrada. ` : ''}${ints.length ? `Anotamos seu interesse em <b>${ints.map(esc).join(', ')}</b>. ` : ''}${e.cursoNome ? `A coordenação vai falar com você pelo WhatsApp ${esc(e.whatsapp)} para confirmar a vaga e o pagamento.` : `Enviaremos as datas e horários pelo WhatsApp ${esc(e.whatsapp)} assim que forem liberados.`}</p><p class="lead" style="margin:10px auto 18px">Axé!</p><button class="btn" data-act="nova">Voltar</button></section>`;
+    return `<section class="panel done"><div class="big">Inscrição recebida!</div><p class="lead" style="margin:12px auto 0">Obrigado, ${esc(e.nome.split(' ')[0])}. ${e.cursoNome ? `Sua inscrição em <b>${esc(e.cursoNome)}</b> foi registrada. ` : ''}${ints.length ? `Anotamos seu interesse em <b>${ints.map(esc).join(', ')}</b>. ` : ''}${e.cursoNome ? `A coordenação vai falar com você pelo WhatsApp ${esc(e.whatsapp)} para confirmar a vaga e o pagamento.` : `Enviaremos as datas e horários pelo WhatsApp ${esc(e.whatsapp)} assim que forem liberados.`}</p><p class="lead" style="margin:10px auto 0">Você também vai receber uma confirmação no seu e-mail.</p><p class="lead" style="margin:10px auto 18px">Axé!</p><button class="btn" data-act="nova">Voltar</button></section>`;
   }
   const cs = abertos(), fs = fechados();
   const jaInsc = new Set(S.minhas.filter(m => m.tipo === 'inscricao' && m.status !== 'Cancelada').map(m => m.curso_id));
@@ -120,6 +120,8 @@ async function enviar(ev) {
     ids.forEach(id => rows.push({ user_id: S.user.id, curso_id: id, tipo: 'interesse', status: 'Interesse', obs }));
     const { error: e2 } = await sb.from('inscricoes').upsert(rows, { onConflict: 'user_id,curso_id,tipo', ignoreDuplicates: true });
     if (e2) throw e2;
+    // e-mail de confirmação (não trava o envio se falhar)
+    sb.functions.invoke('enviar-confirmacao', { body: { cursos: rows.map(r => r.curso_id) } }).catch(() => {});
     S.enviado = { nome: d.nome, whatsapp: d.whatsapp, cursoNome: c ? c.nome : '', interesses: ids.map(i => curso(i).nome) };
     S.sel = null; S.int = new Set(); scrollTo(0, 0);
     await carregarMeus();
