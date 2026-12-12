@@ -93,6 +93,18 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .item select{width:auto;min-height:34px;padding:4px 8px;font-size:14px}
 .pill{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap}
 .p-Nova{background:var(--infoS);color:var(--info)}.p-Confirmada{background:var(--okS);color:var(--ok)}.p-Paga{background:var(--soft);color:var(--accent)}.p-Lista,.p-Interesse{background:var(--warnS);color:var(--warn)}.p-Cancelada{background:var(--badS);color:var(--bad)}.p-Avisado{background:var(--okS);color:var(--ok)}.p-Aberto{background:var(--okS);color:var(--ok)}
+.pessoa{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,2fr);gap:10px 20px;padding:14px 4px;border-bottom:1px solid var(--line);align-items:start}
+.pessoa:last-child{border-bottom:0}
+.pinfo .nm{font-weight:700;overflow-wrap:anywhere}
+.pacts{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.cis{display:flex;flex-wrap:wrap;gap:6px}
+.ci{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:999px;background:var(--surface);overflow:hidden;font-size:13px;font-weight:600}
+.ci button{border:0;background:none;cursor:pointer;color:var(--ink);padding:6px 4px 6px 12px;min-height:34px}
+.ci .x{padding:6px 10px 6px 6px;color:var(--muted);font-size:15px;line-height:1}
+.ci .x.on{color:var(--bad);font-size:12px}
+.ci.av{background:var(--okS);border-color:var(--ok)}.ci.av button{color:var(--ok)}
+.ci.hl{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+@media (max-width:700px){.pessoa{grid-template-columns:minmax(0,1fr)}}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
 .tile .k{font-size:13px;color:var(--muted);font-weight:600}

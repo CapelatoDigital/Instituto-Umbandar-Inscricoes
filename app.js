@@ -159,12 +159,37 @@ function vInscritos() {
   <section class="panel"><div class="field" style="margin-bottom:8px"><input id="busca" placeholder="Buscar por nome, telefone, e-mail ou endereço" value="${esc(S.busca)}"></div>
   <div class="list">${fs.map(i => linha(i, STATUS)).join('') || (tot ? '<div class="empty">Ninguém nesse filtro.</div>' : '<div class="empty"><b>Nenhuma inscrição ainda</b>As inscrições em turmas abertas aparecem aqui.</div>')}</div></section>`;
 }
+function pessoasInteresse() {
+  const q = S.busca.toLowerCase(), por = new Map();
+  S.insc.filter(i => i.tipo === 'interesse').forEach(i => {
+    if (!por.has(i.user_id)) por.set(i.user_id, { user_id: i.user_id, a: aluno(i), itens: [], ult: '' });
+    const p = por.get(i.user_id); p.itens.push(i); if (String(i.criado_em) > p.ult) p.ult = String(i.criado_em);
+  });
+  const ordem = id => (curso(id) || {}).ordem ?? 999;
+  return [...por.values()]
+    .map(p => ({ ...p, itens: p.itens.sort((x, y) => ordem(x.curso_id) - ordem(y.curso_id)) }))
+    .filter(p => (S.fInt === 'Todos' || p.itens.some(i => i.curso_id === S.fInt)) &&
+      (!q || [p.a.nome, p.a.whatsapp, p.a.email].join(' ').toLowerCase().includes(q)))
+    .sort((x, y) => y.ult.localeCompare(x.ult));
+}
 function vInteresses() {
-  const fs = filtrar('interesse', S.fInt), all = S.insc.filter(i => i.tipo === 'interesse');
-  return `<div class="head"><div><h1>Interesses</h1><div class="sub">Quem quer ser avisado quando abrir turma · ${new Set(all.map(i => i.user_id)).size} pessoas</div></div><button class="btn" data-act="copiar" data-t="interesse" ${fs.length ? '' : 'disabled'}>Copiar lista</button></div>
+  const all = S.insc.filter(i => i.tipo === 'interesse'), ps = pessoasInteresse(), tot = new Set(all.map(i => i.user_id)).size;
+  const card = p => {
+    const a = p.a, duv = [...new Set(p.itens.map(i => i.obs).filter(Boolean))], av = p.itens.filter(i => i.status === 'Avisado').length;
+    const chips = p.itens.map(i => { const nm = (curso(i.curso_id) || {}).nome || '—', ok = i.status === 'Avisado', conf = S.confirm === i.id;
+      return `<span class="ci${ok ? ' av' : ''}${S.fInt === i.curso_id ? ' hl' : ''}"><button type="button" data-act="avisar" data-id="${esc(i.id)}" title="${ok ? 'Avisado — toque para desfazer' : 'Toque quando avisar esta pessoa'}">${ok ? '✓ ' : ''}${esc(nm)}</button><button type="button" class="x${conf ? ' on' : ''}" data-act="tirarInt" data-id="${esc(i.id)}" aria-label="Remover interesse em ${esc(nm)}">${conf ? 'Remover?' : '×'}</button></span>`; }).join('');
+    return `<div class="pessoa"><div class="pinfo"><div class="nm">${esc(a.nome || a.email)}</div>
+      <div class="sub">${esc(a.whatsapp)}${a.email ? ' · ' + esc(a.email) : ''}</div>
+      <div class="sub">${[a.ja_fez ? 'já fez curso: ' + a.ja_fez : '', a.como ? 'veio por ' + a.como : '', 'desde ' + dataBR(p.ult)].filter(Boolean).map(esc).join(' · ')}</div>
+      ${duv.length ? `<div class="sub">Dúvida: ${duv.map(esc).join(' / ')}</div>` : ''}
+      <div class="pacts">${a.whatsapp ? `<a class="btn sm" href="${wa(a.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<span class="sub">${p.itens.length} ${p.itens.length > 1 ? 'cursos' : 'curso'}${av ? ` · ${av} avisado${av > 1 ? 's' : ''}` : ''}</span></div></div>
+      <div class="cis">${chips}</div></div>`;
+  };
+  return `<div class="head"><div><h1>Interesses</h1><div class="sub">Quem quer ser avisado quando abrir turma · ${tot} ${tot === 1 ? 'pessoa' : 'pessoas'}</div></div><button class="btn" data-act="copiarInt" ${ps.length ? '' : 'disabled'}>Copiar lista</button></div>
   ${chipsCursos('interesse', S.fInt, 'fi')}
-  <section class="panel"><div class="field" style="margin-bottom:8px"><input id="busca" placeholder="Buscar por nome, telefone ou e-mail" value="${esc(S.busca)}"></div>
-  <div class="list">${fs.map(i => linha(i, ST_INT)).join('') || (all.length ? '<div class="empty">Ninguém nesse filtro.</div>' : '<div class="empty"><b>Nenhum interesse ainda</b>Quando alguém marcar cursos de interesse, aparece aqui.</div>')}</div></section>`;
+  <section class="panel"><div class="field" style="margin-bottom:6px"><input id="busca" placeholder="Buscar por nome, telefone ou e-mail" value="${esc(S.busca)}"></div>
+  <p class="sub" style="margin:0 0 6px">Toque no curso quando avisar a pessoa: ele fica verde com ✓. O × remove aquele interesse.</p>
+  <div class="list">${ps.map(card).join('') || (all.length ? '<div class="empty">Ninguém nesse filtro.</div>' : '<div class="empty"><b>Nenhum interesse ainda</b>Quando alguém marcar cursos de interesse, aparece aqui.</div>')}</div></section>`;
 }
 function vCursos() {
   const rows = S.cursos.map(c => {
@@ -269,7 +294,7 @@ document.addEventListener('click', async ev => {
   if (ev.target.id === 'modal') { fechar(); return; }
   const b = ev.target.closest('[data-act]'); if (!b || b.tagName === 'SELECT') return;
   const a = b.dataset.act, id = b.dataset.id;
-  if (!['excluir', 'excluirC', 'tirarEq'].includes(a)) S.confirm = null;
+  if (!['excluir', 'excluirC', 'tirarEq', 'tirarInt'].includes(a)) S.confirm = null;
   if (a === 'entrar') entrar();
   else if (a === 'sair') sair();
   else if (a === 'int') { S.int.has(id) ? S.int.delete(id) : S.int.add(id); render(); }
@@ -287,6 +312,22 @@ document.addEventListener('click', async ev => {
     const q = a === 'excluir' ? sb.from('inscricoes').delete().eq('id', id) : a === 'excluirC' ? sb.from('cursos').delete().eq('id', id) : sb.from('coordenacao').delete().eq('email', id);
     const { error } = await q; if (error) { toast(erroMsg(error)); return; }
     toast('Excluído'); a === 'excluir' ? await carregarAdmin() : a === 'excluirC' ? await carregarCursos() : await carregarEquipe();
+  }
+  else if (a === 'avisar') {
+    const i = S.insc.find(x => x.id === id); if (!i) return; const novo = i.status === 'Avisado' ? 'Interesse' : 'Avisado';
+    const { error } = await sb.from('inscricoes').update({ status: novo }).eq('id', id);
+    if (error) { toast(erroMsg(error)); return; } i.status = novo; toast(novo === 'Avisado' ? 'Marcado como avisado' : 'Voltou para interesse'); render();
+  }
+  else if (a === 'tirarInt') {
+    if (S.confirm !== id) { S.confirm = id; render(); return; } S.confirm = null;
+    const { error } = await sb.from('inscricoes').delete().eq('id', id);
+    if (error) { toast(erroMsg(error)); return; } S.insc = S.insc.filter(x => x.id !== id); toast('Interesse removido'); render();
+  }
+  else if (a === 'copiarInt') {
+    const cl = v => String(v || '').replace(/[\t\n]+/g, ' ');
+    const txt = 'Nome\tWhatsApp\tE-mail\tCursos de interesse\tJá avisado em\n' + pessoasInteresse().map(p => [p.a.nome, p.a.whatsapp, p.a.email,
+      p.itens.map(i => (curso(i.curso_id) || {}).nome).join('; '), p.itens.filter(i => i.status === 'Avisado').map(i => (curso(i.curso_id) || {}).nome).join('; ')].map(cl).join('\t')).join('\n');
+    try { await navigator.clipboard.writeText(txt); toast('Lista copiada – uma linha por pessoa'); } catch (e) { toast('Não foi possível copiar'); }
   }
   else if (a === 'copiar') {
     const t = b.dataset.t, cl = v => String(v || '').replace(/[\t\n]+/g, ' ');
