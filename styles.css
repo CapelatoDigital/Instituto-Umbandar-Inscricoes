@@ -64,15 +64,19 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .aviso{background:var(--soft);border-left:4px solid var(--brand);border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:15px}
 
 .cursos{display:flex;flex-direction:column;gap:10px}
-.curso{display:block;text-align:left;width:100%;background:var(--surface);border:2px solid var(--line);border-radius:var(--r);padding:14px 16px;cursor:pointer}
-.curso:hover{border-color:var(--brand)}
-.curso.on{border-color:var(--brand);background:var(--soft)}
-.curso .nm{font-family:var(--disp);font-size:30px;line-height:1.05}
-.curso .meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin-top:6px;font-weight:500}
+.curso{background:var(--surface);border:2px solid var(--brand);border-radius:16px;overflow:hidden;box-shadow:0 6px 20px rgba(65,175,108,.12)}
+.curso.on{background:var(--soft)}
+.curso .topo{display:block;width:100%;text-align:left;background:none;border:0;padding:18px 20px 8px;cursor:pointer;color:var(--ink)}
+.curso .tag{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--brand);border-radius:999px;padding:3px 10px;margin-bottom:8px}
+.curso .nm{font-family:var(--disp);font-size:38px;line-height:1.05}
+.curso .meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;color:var(--muted);margin-top:8px;font-weight:500}
 .curso .meta b{color:var(--ink)}
-.curso .ds{font-size:14px;color:var(--muted);margin-top:6px;white-space:pre-line}
-.radio{float:right;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);margin:4px 0 0 10px}
-.curso.on .radio{border:7px solid var(--brand)}
+.curso .det{padding:4px 20px 6px;border-top:1px dashed var(--line);margin-top:8px}
+.curso .preco{font-family:var(--disp);font-size:32px;color:var(--brand);margin-top:8px}
+.curso .ds{font-size:15px;color:var(--ink);margin-top:8px;white-space:pre-line}
+.curso .cbtns{display:flex;gap:10px;flex-wrap:wrap;padding:10px 20px 18px}
+.curso .cbtns .btn{flex:1 1 160px;min-height:48px;font-size:16px}
+.curso .ja{flex:1 1 160px;align-self:center;font-weight:700;color:var(--ok);text-align:center}
 .ints{display:flex;flex-wrap:wrap;gap:8px}
 .int{display:flex;align-items:center;gap:10px;text-align:left;background:var(--surface);border:2px solid var(--line);border-radius:999px;padding:9px 16px 9px 12px;font-weight:600;font-size:15px;cursor:pointer;min-height:44px}
 .int:hover{border-color:var(--brand)}

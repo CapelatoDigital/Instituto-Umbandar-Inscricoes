@@ -9,7 +9,7 @@ const sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANO
 
 const S = {
   cursos: [], user: null, aluno: null, minhas: [], coord: false, carregado: false, erro: false,
-  insc: [], equipe: [], sel: null, int: new Set(), enviado: null, busy: false,
+  insc: [], equipe: [], sel: null, int: new Set(), exp: new Set(), enviado: null, busy: false,
   fCurso: 'Todos', fStatus: 'Todos', fInt: 'Todos', busca: '', confirm: null
 };
 const STATUS = ['Nova', 'Confirmada', 'Paga', 'Lista de espera', 'Cancelada'];
@@ -61,7 +61,15 @@ function vInscrever() {
   const cs = abertos(), fs = fechados();
   const jaInsc = new Set(S.minhas.filter(m => m.tipo === 'inscricao' && m.status !== 'Cancelada').map(m => m.curso_id));
   const jaInt = new Set(S.minhas.filter(m => m.tipo === 'interesse').map(m => m.curso_id));
-  const lista = cs.map(c => { const ja = jaInsc.has(c.id); return `<button type="button" class="curso${S.sel === c.id ? ' on' : ''}" data-act="sel" data-id="${esc(c.id)}" ${ja ? 'disabled' : ''}><span class="radio"></span><div class="nm">${esc(c.nome)}</div><div class="meta">${metaCurso(c)}</div>${c.descricao ? `<div class="ds">${esc(c.descricao)}</div>` : ''}${c.local ? `<div class="ds">Local: ${esc(c.local)}</div>` : ''}${c.requisitos ? `<div class="ds">${esc(c.requisitos)}</div>` : ''}${ja ? '<div class="ds"><b>Você já está inscrito.</b></div>' : ''}</button>`; }).join('');
+  const SEM = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+  const semana = d => { if (!d) return ''; const [y, m, dd] = String(d).slice(0, 10).split('-').map(Number); return SEM[new Date(y, m - 1, dd).getDay()]; };
+  const lista = cs.map(c => {
+    const ja = jaInsc.has(c.id), on = S.sel === c.id, aberto = S.exp.has(c.id);
+    const resumo = [c.inicio ? `<span>📅 <b>${esc(dataBR(c.inicio))}</b> (${esc(semana(c.inicio))})</span>` : '', c.horario ? `<span>🕐 ${esc(c.horario)}</span>` : '', c.modalidade ? `<span>📍 ${esc(c.modalidade)}</span>` : ''].join('');
+    const det = aberto ? `<div class="det">${+c.valor ? `<div class="preco">${brl(c.valor)}</div>` : ''}${c.descricao ? `<div class="ds">${esc(c.descricao)}</div>` : ''}${c.local ? `<div class="ds"><b>Local:</b> ${esc(c.local)}</div>` : ''}${c.vagas ? `<div class="ds"><b>Vagas:</b> ${+c.vagas}</div>` : ''}${c.requisitos ? `<div class="ds">${esc(c.requisitos)}</div>` : ''}</div>` : '';
+    return `<div class="curso${on ? ' on' : ''}${aberto ? ' aberto' : ''}"><button type="button" class="topo" data-act="exp" data-id="${esc(c.id)}" aria-expanded="${aberto}"><span class="tag">Turma aberta</span><div class="nm">${esc(c.nome)}</div><div class="meta">${resumo}</div></button>${det}
+      <div class="cbtns"><button type="button" class="btn" data-act="exp" data-id="${esc(c.id)}">${aberto ? 'Menos informações' : 'Mais informações'}</button>${ja ? '<span class="ja">✓ Você já está inscrito</span>' : `<button type="button" class="btn pri" data-act="sel" data-id="${esc(c.id)}">${on ? '✓ Selecionado' : 'Inscrever-se'}</button>`}</div></div>`;
+  }).join('');
   const ints = fs.map(c => { const ja = jaInt.has(c.id), on = S.int.has(c.id); return `<button type="button" class="int${on ? ' on' : ''}${ja ? ' on ja' : ''}" data-act="int" data-id="${esc(c.id)}" aria-pressed="${on || ja}" ${ja ? 'disabled title="Já marcado"' : ''}><span class="box"></span>${esc(c.nome)}</button>`; }).join('');
   const meus = S.minhas.map(m => ({ ...m, nome: (curso(m.curso_id) || {}).nome || 'Curso' }));
   const c = curso(S.sel), n = S.int.size;
@@ -298,7 +306,8 @@ document.addEventListener('click', async ev => {
   if (a === 'entrar') entrar();
   else if (a === 'sair') sair();
   else if (a === 'int') { S.int.has(id) ? S.int.delete(id) : S.int.add(id); render(); }
-  else if (a === 'sel') { S.sel = S.sel === id ? null : id; render(); if (S.sel && innerWidth <= 900) $('#finsc')?.scrollIntoView({ behavior: 'smooth' }); }
+  else if (a === 'exp') { S.exp.has(id) ? S.exp.delete(id) : S.exp.add(id); render(); }
+  else if (a === 'sel') { S.sel = S.sel === id ? null : id; render(); if (S.sel) $('#finsc')?.scrollIntoView({ behavior: 'smooth' }); }
   else if (a === 'nova') { S.enviado = null; render(); }
   else if (a === 'fc') { S.fCurso = b.dataset.c; render(); }
   else if (a === 'fs') { S.fStatus = b.dataset.c; render(); }
