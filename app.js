@@ -25,6 +25,7 @@ const num = v => { let s = String(v ?? '').trim().replace(/\s|R\$/g, ''); if (s.
 const pad = n => String(n).padStart(2, '0');
 const dataBR = s => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-'); return d ? `${d}/${m}/${y}` : s; };
 const dh = s => { const d = new Date(s); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const fmt = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const pcls = s => 'p-' + String(s).split(' ')[0];
 const fone = s => String(s || '').replace(/\D/g, '');
 const wa = s => { let n = fone(s); if (n.length <= 11) n = '55' + n; return 'https://wa.me/' + n; };
@@ -66,7 +67,7 @@ function vInscrever() {
   const lista = cs.map(c => {
     const ja = jaInsc.has(c.id), on = S.sel === c.id, aberto = S.exp.has(c.id);
     const resumo = [c.inicio ? `<span>📅 <b>${esc(dataBR(c.inicio))}</b> (${esc(semana(c.inicio))})</span>` : '', c.horario ? `<span>🕐 ${esc(c.horario)}</span>` : '', c.modalidade ? `<span>📍 ${esc(c.modalidade)}</span>` : ''].join('');
-    const det = aberto ? `<div class="det">${+c.valor ? `<div class="preco">${brl(c.valor)}</div>` : ''}${c.descricao ? `<div class="ds">${esc(c.descricao)}</div>` : ''}${c.local ? `<div class="ds"><b>Local:</b> ${esc(c.local)}</div>` : ''}${c.vagas ? `<div class="ds"><b>Vagas:</b> ${+c.vagas}</div>` : ''}${c.requisitos ? `<div class="ds">${esc(c.requisitos)}</div>` : ''}</div>` : '';
+    const det = aberto ? `<div class="det">${+c.valor ? `<div class="preco">${brl(c.valor)}</div>` : ''}${c.descricao ? `<div class="ds">${fmt(c.descricao)}</div>` : ''}${c.local ? `<div class="ds"><b>Local: ${esc(c.local)}</b></div>` : ''}${c.vagas ? `<div class="ds"><b>Vagas:</b> ${+c.vagas}</div>` : ''}${c.requisitos ? `<div class="ds">${fmt(c.requisitos)}</div>` : ''}</div>` : '';
     return `<div class="curso${on ? ' on' : ''}${aberto ? ' aberto' : ''}"><button type="button" class="topo" data-act="exp" data-id="${esc(c.id)}" aria-expanded="${aberto}"><span class="tag">Turma aberta</span><div class="nm">${esc(c.nome)}</div><div class="meta">${resumo}</div></button>${det}
       <div class="cbtns"><button type="button" class="btn" data-act="exp" data-id="${esc(c.id)}">${aberto ? 'Menos informações' : 'Mais informações'}</button>${ja ? '<span class="ja">✓ Você já está inscrito</span>' : `<button type="button" class="btn pri" data-act="sel" data-id="${esc(c.id)}">${on ? '✓ Selecionado' : 'Inscrever-se'}</button>`}</div></div>`;
   }).join('');
@@ -261,7 +262,7 @@ function abrirCurso(c) {
   const e = c || { modalidade: 'Presencial', aberto: false }, m = $('#modal');
   m.innerHTML = `<form class="box" id="fcur"><h1 style="font-size:40px">${c ? 'Editar curso' : 'Novo curso'}</h1>
   <div class="field"><label for="c_nome">Nome do curso</label><input id="c_nome" required value="${esc(e.nome)}"></div>
-  <div class="field"><label for="c_desc">Descrição curta</label><textarea id="c_desc" rows="3" placeholder="O que o aluno vai aprender, para quem é…">${esc(e.descricao)}</textarea></div>
+  <div class="field"><label for="c_desc">Descrição (use **texto** para negrito)</label><textarea id="c_desc" rows="3" placeholder="O que o aluno vai aprender, para quem é…">${esc(e.descricao)}</textarea></div>
   <div class="row"><div class="field"><label for="c_ini">Data de início</label><input id="c_ini" type="date" value="${esc(e.inicio || '')}"></div>
   <div class="field"><label for="c_hor">Dias e horário</label><input id="c_hor" value="${esc(e.horario)}" placeholder="Ex.: Sábados, 14h às 17h"></div></div>
   <div class="row"><div class="field"><label for="c_mod">Modalidade</label><select id="c_mod">${opts([...new Set([...MODS, e.modalidade])], e.modalidade)}</select></div>
