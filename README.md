@@ -70,21 +70,9 @@ Em **Authentication → URL Configuration** (já feito):
 - Coordenação (aba Equipe): capelatodigital@gmail.com, sacerdotefelipecapelato@gmail.com, andregumieri@gmail.com, carolalencar.alencar@gmail.com.
 - Contato da Coordenação de Cursos: WhatsApp (11) 91348-7777. Chave Pix dos cursos: (11) 96321-7777.
 
-### Pendente: e-mail de confirmação para o aluno
+### E-mail de confirmação para o aluno (funcionando desde 13/12/2026)
 
-A função `enviar-confirmacao` (Supabase Edge Functions) já está publicada e o app já a chama após cada envio. Ela só manda e-mail quando estas etapas estiverem concluídas:
-
-1. **DNS na Cloudflare** (institutoumbandar.com.br) — registros do Resend:
-   - TXT `resend._domainkey` = valor mostrado em Resend → Domains → institutoumbandar.com.br
-   - CNAME `send` → `send.forge.rmta.net` (DNS only)
-   - CNAME `rsend` → `rsend-sae1.forge.rmta.net` (DNS only)
-   - TXT `_dmarc` = `v=DMARC1; p=none;` (só se ainda não existir)
-2. **Resend** (conta institutoumbandar@gmail.com): em Domains, clicar em verificar o domínio.
-3. **Resend → API Keys**: criar chave "App inscrições", permissão Sending access, domínio institutoumbandar.com.br.
-4. **Supabase → Edge Functions → Secrets**: criar o secret `RESEND_API_KEY` com essa chave.
-5. Testar: entrar no site, marcar um curso e enviar. O e-mail sai de `inscricoes@institutoumbandar.com.br`.
-
-Enquanto isso não estiver pronto, o app funciona normalmente e simplesmente não envia e-mail (a tela não promete e-mail).
+Após cada envio, o app chama a função `enviar-confirmacao` (Supabase Edge Functions), que manda um e-mail de `inscricoes@institutoumbandar.com.br` pelo Resend (conta institutoumbandar@gmail.com, domínio verificado, região São Paulo). A chave fica no secret `RESEND_API_KEY` do Supabase. Plano gratuito do Resend: 100 e-mails/dia e 3.000/mês; se passar, a inscrição continua salva e só o e-mail deixa de sair.
 
 ## Quem pode o quê
 
