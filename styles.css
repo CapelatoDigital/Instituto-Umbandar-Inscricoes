@@ -73,6 +73,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .curso .meta b{color:var(--ink)}
 .curso .det{padding:4px 20px 6px;border-top:1px dashed var(--line);margin-top:8px}
 .curso .preco{font-size:18px;font-weight:700;color:var(--brand);margin-top:12px;line-height:1.35}
+.curso .nota{font-size:13px;color:var(--muted);margin-top:2px}
 .curso .ds{font-size:15px;color:var(--ink);margin-top:8px;white-space:pre-line}
 .curso .cbtns{display:flex;gap:10px;flex-wrap:wrap;padding:10px 20px 18px}
 .curso .cbtns .btn{flex:1 1 160px;min-height:48px;font-size:16px}
