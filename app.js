@@ -31,7 +31,7 @@ const fone = s => String(s || '').replace(/\D/g, '');
 const wa = s => { let n = fone(s); if (n.length <= 11) n = '55' + n; return 'https://wa.me/' + n; };
 const opts = (a, sel) => a.map(o => `<option${o === sel ? ' selected' : ''}>${esc(o)}</option>`).join('');
 const curso = id => S.cursos.find(c => c.id === id);
-const abertos = () => S.cursos.filter(c => c.aberto);
+const abertos = () => S.cursos.filter(c => c.aberto).sort((x, y) => (x.inicio || '9999').localeCompare(y.inicio || '9999') || (x.ordem ?? 999) - (y.ordem ?? 999));
 const fechados = () => S.cursos.filter(c => !c.aberto);
 const view = () => { const h = location.hash.slice(1); return S.coord && VIEWS.includes(h) ? h : 'inscrever'; };
 function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3000); }
