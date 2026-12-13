@@ -73,7 +73,7 @@ function vInscrever() {
       <div class="cbtns"><button type="button" class="btn" data-act="exp" data-id="${esc(c.id)}">${aberto ? 'Menos informações' : 'Mais informações'}</button>${ja ? '<span class="ja">✓ Você já está inscrito</span>' : `<button type="button" class="btn pri" data-act="sel" data-id="${esc(c.id)}">${on ? '✓ Selecionado' : 'Inscrever-se'}</button>`}</div></div>`;
   }).join('');
   const ints = fs.map(c => { const ja = jaInt.has(c.id), on = S.int.has(c.id); return `<button type="button" class="int${on ? ' on' : ''}${ja ? ' on ja' : ''}" data-act="int" data-id="${esc(c.id)}" aria-pressed="${on || ja}" ${ja ? 'disabled title="Já marcado"' : ''}><span class="box"></span><span>${esc(c.nome)}${c.inicio ? `<small class="idt">${esc(dataBR(c.inicio).slice(0, 5))} · ${esc(semana(c.inicio).split('-')[0])}</small>` : (c.horario ? `<small class="idt">${esc(c.horario)}</small>` : '')}</span></button>`; }).join('');
-  const meus = S.minhas.map(m => ({ ...m, nome: (curso(m.curso_id) || {}).nome || 'Curso' }));
+  const meus = S.minhas.filter(m => !(m.tipo === 'interesse' && jaInsc.has(m.curso_id))).map(m => ({ ...m, nome: (curso(m.curso_id) || {}).nome || 'Curso' }));
   const c = curso(S.sel), n = S.int.size;
   const a = S.aluno || {}, meta = (S.user && S.user.user_metadata) || {};
   const d = { nome: a.nome || meta.full_name || meta.name || '', email: a.email || (S.user && S.user.email) || '', whatsapp: a.whatsapp || '', endereco: a.endereco || '', ja_fez: a.ja_fez || '', como: a.como || '' };
@@ -101,7 +101,7 @@ function vInscrever() {
   </form>`;
   }
   return `<div class="head"><div><p class="kick">Cursos livres</p><h1>Faça sua inscrição</h1><p class="lead">Escolha os cursos que você quer fazer, preencha seus dados e a coordenação do Instituto entra em contato com você.</p></div></div>
- ${meus.length ? `<section class="panel" style="margin-bottom:18px"><h2>Seus cursos</h2><div class="list">${meus.map(m => `<div class="item"><div class="main nm">${esc(m.nome)}</div><span class="pill ${pcls(m.status)}">${esc(m.status === 'Avisado' ? 'Interesse' : m.status)}</span></div>`).join('')}</div></section>` : ''}
+ ${meus.length ? `<section class="panel" style="margin-bottom:18px"><h2>Seus cursos</h2><div class="list">${meus.map(m => { const cc = curso(m.curso_id), pode = m.tipo === 'interesse' && cc && cc.aberto && !jaInsc.has(m.curso_id); return `<div class="item"><div class="main nm">${esc(m.nome)}</div><div class="acts"><span class="pill ${pcls(m.status)}">${esc(m.status === 'Avisado' ? 'Interesse' : m.status)}</span>${pode ? `<button type="button" class="btn sm pri" data-act="sel" data-id="${esc(m.curso_id)}">Inscrever-se</button>` : ''}</div></div>`; }).join('')}</div></section>` : ''}
  <div class="grid2">
   <section>${cs.length ? `<h2>Turmas abertas</h2><div class="cursos" style="margin-bottom:22px">${lista}</div>` : ''}
    ${fs.length ? `<h2>${cs.length ? 'Outros cursos' : '1. Escolha o curso'}</h2><div class="aviso">Marque os cursos que você tem interesse em fazer, quantos quiser. A data prevista aparece embaixo de cada nome. <b>Enviaremos os horários e todas as informações pelo WhatsApp assim que as inscrições abrirem.</b></div><div class="ints">${ints}</div>` : ''}
@@ -258,6 +258,45 @@ function render() {
   if (fid) { const el = document.getElementById(fid); if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
 }
 
+/* ================= Inscrição rápida (aluno já cadastrado) ================= */
+function confirmarRapida(c) {
+  if (!c) return;
+  const a = S.aluno, m = $('#modal');
+  const mv = String(c.descricao || '').match(/\*\*(Valor:[^*]+?)\.?\*\*/);
+  const falta = { end: !a.endereco, ja: !a.ja_fez };
+  m.innerHTML = `<form class="box" id="frap"><h1 style="font-size:36px;margin:0">Confirmar inscrição</h1>
+  <div class="rap-curso"><div class="nm">${esc(c.nome)}</div><div class="sub">${[c.inicio ? '📅 ' + esc(dataBR(c.inicio)) : '', c.horario ? '🕐 ' + esc(c.horario) : '', c.modalidade ? '📍 ' + esc(c.modalidade) : ''].filter(Boolean).join(' · ')}</div>${mv ? `<div class="preco" style="margin-top:6px">${esc(mv[1])}</div>` : ''}</div>
+  <div class="rap-dados"><span class="lbl">Seus dados</span>
+   <div><b>${esc(a.nome)}</b></div><div>WhatsApp: ${esc(a.whatsapp)}</div><div>${esc(a.email || (S.user && S.user.email) || '')}</div>${a.endereco ? `<div>${esc(a.endereco)}</div>` : ''}
+   <button type="button" class="linkbtn" data-act="editarDados" data-id="${esc(c.id)}">Alterar meus dados</button></div>
+  ${falta.end ? `<div class="field"><label for="r_end">Endereço completo</label><textarea id="r_end" rows="2" autocomplete="street-address" placeholder="Rua ou Av., número, complemento, bairro, cidade, estado, CEP"></textarea></div>` : ''}
+  ${falta.ja ? `<div class="field"><span class="lbl">Já fez algum curso no Umbandar?</span><div class="row" style="gap:8px">${['Sim', 'Não'].map(o => `<label class="check" style="flex:0 0 auto"><input type="radio" name="r_ja" value="${o}"> ${o}</label>`).join('')}</div></div>` : ''}
+  <div class="field"><label for="r_obs">Dúvidas ou perguntas (opcional)</label><textarea id="r_obs" rows="2"></textarea></div>
+  <label class="check"><input type="checkbox" id="r_ciente"> Confirmo que quero me inscrever neste curso e estou ciente de que a inscrição não garante a vaga. A coordenação entra em contato para confirmar${c.entrevista ? ' e agendar a entrevista' : ''}.</label>
+  <div class="row" style="margin-top:6px"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri" id="r_ok">Confirmar inscrição</button></div></form>`;
+  m.hidden = false;
+  $('#frap').onsubmit = async ev => {
+    ev.preventDefault();
+    if (S.busy) return;
+    const upd = {};
+    if (falta.end) { upd.endereco = $('#r_end').value.trim(); if (!upd.endereco) { toast('Preencha o endereço'); return; } }
+    if (falta.ja) { upd.ja_fez = (document.querySelector('input[name=r_ja]:checked') || {}).value || ''; if (!upd.ja_fez) { toast('Responda se já fez curso no Umbandar'); return; } }
+    if (!$('#r_ciente').checked) { toast('Marque a confirmação para continuar'); return; }
+    S.busy = true; $('#r_ok').disabled = true; $('#r_ok').textContent = 'Enviando…';
+    try {
+      if (Object.keys(upd).length) { const { error } = await sb.from('alunos').update({ ...upd, atualizado_em: new Date().toISOString() }).eq('user_id', S.user.id); if (error) throw error; }
+      const { error } = await sb.from('inscricoes').upsert([{ user_id: S.user.id, curso_id: c.id, tipo: 'inscricao', status: 'Nova', obs: $('#r_obs').value.trim() }], { onConflict: 'user_id,curso_id,tipo', ignoreDuplicates: true });
+      if (error) throw error;
+      sb.functions.invoke('enviar-confirmacao', { body: { cursos: [c.id] } })
+        .then(r => { if (r && r.data && r.data.enviado && S.enviado) { S.enviado.email = true; render(); } }).catch(() => {});
+      S.enviado = { nome: a.nome, whatsapp: a.whatsapp, cursoNome: c.nome, interesses: [] };
+      S.sel = null; fechar(); scrollTo(0, 0);
+      await carregarMeus();
+    } catch (err) { toast(erroMsg(err)); }
+    S.busy = false; render();
+  };
+}
+
 /* ================= Modal de curso ================= */
 function abrirCurso(c) {
   const e = c || { modalidade: 'Presencial', aberto: false }, m = $('#modal');
@@ -309,7 +348,8 @@ document.addEventListener('click', async ev => {
   else if (a === 'sair') sair();
   else if (a === 'int') { S.int.has(id) ? S.int.delete(id) : S.int.add(id); render(); }
   else if (a === 'exp') { S.exp.has(id) ? S.exp.delete(id) : S.exp.add(id); render(); }
-  else if (a === 'sel') { S.sel = S.sel === id ? null : id; render(); if (S.sel) $('#finsc')?.scrollIntoView({ behavior: 'smooth' }); }
+  else if (a === 'sel') { if (S.user && S.aluno && S.aluno.nome && S.aluno.whatsapp && S.sel !== id) { confirmarRapida(curso(id)); return; } S.sel = S.sel === id ? null : id; render(); if (S.sel) $('#finsc')?.scrollIntoView({ behavior: 'smooth' }); }
+  else if (a === 'editarDados') { fechar(); S.sel = id; render(); $('#finsc')?.scrollIntoView({ behavior: 'smooth' }); }
   else if (a === 'nova') { S.enviado = null; render(); }
   else if (a === 'fc') { S.fCurso = b.dataset.c; render(); }
   else if (a === 'fs') { S.fStatus = b.dataset.c; render(); }

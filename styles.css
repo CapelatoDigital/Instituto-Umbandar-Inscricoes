@@ -135,3 +135,10 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
  .logo{height:38px}
  #conta .nome{display:none}
 }
+
+.item .acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.rap-curso{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.rap-curso .nm{font-weight:700;font-size:17px}
+.rap-dados{background:var(--bg);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;font-size:14px}
+.rap-dados .lbl{font-weight:700;font-size:13px;color:var(--muted);margin-bottom:4px}
+.linkbtn{background:none;border:0;padding:6px 0 0;color:var(--accent);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;align-self:flex-start}
