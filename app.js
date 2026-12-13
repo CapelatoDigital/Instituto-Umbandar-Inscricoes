@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANO
 const S = {
   cursos: [], user: null, aluno: null, minhas: [], coord: false, carregado: false, erro: false,
   insc: [], equipe: [], sel: null, int: new Set(), exp: new Set(), enviado: null, busy: false,
-  fCurso: 'Todos', fStatus: 'Todos', fInt: 'Todos', busca: '', confirm: null
+  papel: null, fCurso: 'Todos', fStatus: 'Todos', fInt: 'Todos', busca: '', confirm: null
 };
 const STATUS = ['Nova', 'Confirmada', 'Paga', 'Lista de espera', 'Cancelada'];
 const ST_INT = ['Interesse', 'Avisado'];
@@ -33,7 +33,9 @@ const opts = (a, sel) => a.map(o => `<option${o === sel ? ' selected' : ''}>${es
 const curso = id => S.cursos.find(c => c.id === id);
 const abertos = () => S.cursos.filter(c => c.aberto).sort((x, y) => (x.inicio || '9999').localeCompare(y.inicio || '9999') || (x.ordem ?? 999) - (y.ordem ?? 999));
 const fechados = () => S.cursos.filter(c => !c.aberto);
-const view = () => { const h = location.hash.slice(1); return S.coord && VIEWS.includes(h) ? h : 'inscrever'; };
+const SO_ADMIN = ['cursos', 'equipe'];
+const admin = () => S.coord && S.papel === 'admin';
+const view = () => { const h = location.hash.slice(1); return S.coord && VIEWS.includes(h) && (admin() || !SO_ADMIN.includes(h)) ? h : 'inscrever'; };
 function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3000); }
 function erroMsg(e) { console.error(e); return 'Não foi possível salvar. Verifique a internet e tente de novo.'; }
 const GOOGLE = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
@@ -155,7 +157,7 @@ function linha(i, sts) {
   ${i.tipo === 'inscricao' && a.endereco ? `<div class="sub">${esc(a.endereco)}</div>` : ''}${i.obs ? `<div class="sub duvida"><b>Dúvida:</b> ${esc(i.obs)}</div>` : ''}</div>
   <div class="acts"><select data-act="status" data-id="${esc(i.id)}" aria-label="Status">${opts(sts, i.status)}</select>
   ${a.whatsapp ? `<a class="btn sm" href="${wa(a.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
-  <button class="btn sm danger" data-act="excluir" data-id="${esc(i.id)}">${conf ? 'Confirmar' : 'Excluir'}</button></div></div>`;
+  ${admin() ? `<button class="btn sm danger" data-act="excluir" data-id="${esc(i.id)}">${conf ? 'Confirmar' : 'Excluir'}</button>` : ''}</div></div>`;
 }
 function chipsCursos(tipo, atual, act) {
   const cont = {}; S.insc.filter(i => i.tipo === tipo).forEach(i => cont[i.curso_id] = (cont[i.curso_id] || 0) + 1);
@@ -187,7 +189,7 @@ function vInteresses() {
   const card = p => {
     const a = p.a, duv = [...new Set(p.itens.map(i => i.obs).filter(Boolean))], av = p.itens.filter(i => i.status === 'Avisado').length;
     const chips = p.itens.map(i => { const nm = (curso(i.curso_id) || {}).nome || '—', ok = i.status === 'Avisado', conf = S.confirm === i.id;
-      return `<span class="ci${ok ? ' av' : ''}${S.fInt === i.curso_id ? ' hl' : ''}"><button type="button" data-act="avisar" data-id="${esc(i.id)}" title="${ok ? 'Avisado — toque para desfazer' : 'Toque quando avisar esta pessoa'}">${ok ? '✓ ' : ''}${esc(nm)}</button><button type="button" class="x${conf ? ' on' : ''}" data-act="tirarInt" data-id="${esc(i.id)}" aria-label="Remover interesse em ${esc(nm)}">${conf ? 'Remover?' : '×'}</button></span>`; }).join('');
+      return `<span class="ci${ok ? ' av' : ''}${S.fInt === i.curso_id ? ' hl' : ''}"><button type="button" data-act="avisar" data-id="${esc(i.id)}" title="${ok ? 'Avisado — toque para desfazer' : 'Toque quando avisar esta pessoa'}">${ok ? '✓ ' : ''}${esc(nm)}</button>${admin() ? `<button type="button" class="x${conf ? ' on' : ''}" data-act="tirarInt" data-id="${esc(i.id)}" aria-label="Remover interesse em ${esc(nm)}">${conf ? 'Remover?' : '×'}</button>` : ''}</span>`; }).join('');
     return `<div class="pessoa"><div class="pinfo"><div class="nm">${esc(a.nome || a.email)}</div>
       <div class="sub">${esc(a.whatsapp)}${a.email ? ' · ' + esc(a.email) : ''}</div>
       <div class="sub">${[a.ja_fez ? 'já fez curso: ' + a.ja_fez : '', a.como ? 'veio por ' + a.como : '', 'desde ' + dataBR(p.ult)].filter(Boolean).map(esc).join(' · ')}</div>
@@ -235,16 +237,16 @@ function vResumo() {
 }
 function vEquipe() {
   const eu = (S.user.email || '').toLowerCase();
-  return `<div class="head"><div><h1>Equipe</h1><div class="sub">Quem entra com esses e-mails do Google vê as inscrições e administra os cursos.</div></div></div>
-  <section class="panel"><form class="row" id="feq" style="margin-bottom:12px"><div class="field" style="flex:3 1 220px"><label for="eq_mail">E-mail Google</label><input id="eq_mail" type="email" required placeholder="nome@gmail.com"></div><div class="field" style="flex:2 1 160px"><label for="eq_nome">Nome</label><input id="eq_nome"></div><button class="btn pri" style="flex:0 0 auto;align-self:end">Adicionar</button></form>
-  <div class="list">${S.equipe.map(p => `<div class="item"><div class="main"><div class="nm">${esc(p.nome || p.email)}${p.email === eu ? ' (você)' : ''}</div><div class="sub">${esc(p.email)}</div></div>${p.email === eu ? '' : `<button class="btn sm danger" data-act="tirarEq" data-id="${esc(p.email)}">${S.confirm === p.email ? 'Confirmar' : 'Remover'}</button>`}</div>`).join('')}</div></section>`;
+  return `<div class="head"><div><h1>Equipe</h1><div class="sub">Administração: acesso completo. Atendimento: vê inscritos, interesses e resumo, altera status e chama no WhatsApp, mas não exclui nada nem mexe em cursos e equipe.</div></div></div>
+  <section class="panel"><form class="row" id="feq" style="margin-bottom:12px"><div class="field" style="flex:3 1 220px"><label for="eq_mail">E-mail Google</label><input id="eq_mail" type="email" required placeholder="nome@gmail.com"></div><div class="field" style="flex:2 1 160px"><label for="eq_nome">Nome</label><input id="eq_nome"></div><div class="field" style="flex:1 1 150px"><label for="eq_papel">Acesso</label><select id="eq_papel"><option value="admin">Administração</option><option value="atendimento">Atendimento</option></select></div><button class="btn pri" style="flex:0 0 auto;align-self:end">Adicionar</button></form>
+  <div class="list">${S.equipe.map(p => `<div class="item"><div class="main"><div class="nm">${esc(p.nome || p.email)}${p.email === eu ? ' (você)' : ''}</div><div class="sub">${esc(p.email)}</div></div>${p.email === eu ? '<span class="pill p-Aberto">Administração</span>' : `<div class="acts"><select data-act="papel" data-id="${esc(p.email)}" aria-label="Acesso de ${esc(p.nome || p.email)}">${[['admin', 'Administração'], ['atendimento', 'Atendimento']].map(([k, l]) => `<option value="${k}"${(p.papel || 'admin') === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn sm danger" data-act="tirarEq" data-id="${esc(p.email)}">${S.confirm === p.email ? 'Confirmar' : 'Remover'}</button></div>`}</div>`).join('')}</div></section>`;
 }
 
 /* ================= Render ================= */
 function render() {
   const v = view();
   $('#nav').hidden = !S.coord; document.body.classList.toggle('coord', S.coord);
-  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
+  document.querySelectorAll('#nav a').forEach(a => { a.classList.toggle('on', a.dataset.v === v); a.hidden = SO_ADMIN.includes(a.dataset.v) && !admin(); });
   const u = S.user, meta = (u && u.user_metadata) || {};
   $('#conta').innerHTML = u ? `${meta.avatar_url ? `<img src="${esc(meta.avatar_url)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="nome">${esc((meta.full_name || u.email || '').split(' ')[0])}</span><button class="sair" data-act="sair">Sair</button>` : '';
   if (!S.carregado) return;
@@ -332,9 +334,9 @@ document.addEventListener('submit', async ev => {
   if (ev.target.id === 'finsc') return enviar(ev);
   if (ev.target.id === 'feq') {
     ev.preventDefault();
-    const email = $('#eq_mail').value.trim().toLowerCase(), nome = $('#eq_nome').value.trim();
+    const email = $('#eq_mail').value.trim().toLowerCase(), nome = $('#eq_nome').value.trim(), papel = $('#eq_papel').value;
     if (!email) return;
-    const { error } = await sb.from('coordenacao').upsert({ email, nome, ativo: true });
+    const { error } = await sb.from('coordenacao').upsert({ email, nome, ativo: true, papel });
     if (error) { toast(erroMsg(error)); return; }
     $('#eq_mail').value = ''; $('#eq_nome').value = ''; toast('Adicionado à equipe'); await carregarEquipe();
   }
@@ -389,6 +391,11 @@ document.addEventListener('click', async ev => {
 });
 document.addEventListener('change', async ev => {
   const t = ev.target;
+  if (t.dataset.act === 'papel') {
+    const { error } = await sb.from('coordenacao').update({ papel: t.value }).eq('email', t.dataset.id);
+    if (error) { toast(erroMsg(error)); return; }
+    const p = S.equipe.find(x => x.email === t.dataset.id); if (p) p.papel = t.value; toast('Acesso alterado'); render(); return;
+  }
   if (t.dataset.act === 'status') {
     const { error } = await sb.from('inscricoes').update({ status: t.value }).eq('id', t.dataset.id);
     if (error) { toast(erroMsg(error)); return; }
@@ -433,13 +440,13 @@ async function aoMudarSessao(session) {
   const u = session ? session.user : null;
   const mudou = (u && u.id) !== (S.user && S.user.id);
   S.user = u; if (!mudou) { render(); return; }
-  S.coord = false; S.insc = [];
+  S.coord = false; S.papel = null; S.insc = [];
   if (canal) { sb.removeChannel(canal); canal = null; }
   if (u) {
     recuperarEscolha();
-    const { data } = await sb.rpc('eh_coord'); S.coord = !!data;
+    const { data } = await sb.rpc('meu_papel'); S.papel = data || null; S.coord = !!data;
     await carregarMeus();
-    if (S.coord) { carregarAdmin(); carregarEquipe(); tempoReal(); }
+    if (S.coord) { carregarAdmin(); if (admin()) carregarEquipe(); tempoReal(); }
   }
   render();
 }

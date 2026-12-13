@@ -136,3 +136,24 @@ on conflict (email) do nothing;
 --   ('Mandingas de Pretos Velhos', 7), ('Workshop - Patuás na Umbanda', 8), ('Workshop - Cores, Guias e Colares', 9),
 --   ('Mistérios de Zé (Zé Pelintra)', 10), ('Exu e o Mistério Tranca Ruas', 11), ('Pombagira - O Sagrado Feminino', 12),
 --   ('Exu Mirim - o Enigma', 13), ('Workshop - Exu do Ouro', 14), ('Magia do Ponto Riscado e Pembas', 15), ('Magia Divina', 16);
+
+-- ===== Papéis da equipe (13/12/2026) =====
+-- admin: acesso completo. atendimento: vê inscritos/interesses/resumo, altera status, não exclui, não mexe em cursos/equipe.
+alter table public.coordenacao add column if not exists papel text not null default 'admin' check (papel in ('admin','atendimento'));
+create or replace function public.eh_admin() returns boolean language sql stable security definer set search_path to '' as $$
+  select exists (select 1 from public.coordenacao where email = public.meu_email() and ativo and papel = 'admin') $$;
+create or replace function public.meu_papel() returns text language sql stable security definer set search_path to '' as $$
+  select papel from public.coordenacao where email = public.meu_email() and ativo limit 1 $$;
+drop policy if exists coord_admin on public.coordenacao;
+create policy coord_admin on public.coordenacao for all using (public.eh_admin()) with check (public.eh_admin());
+drop policy if exists cursos_admin on public.cursos;
+create policy cursos_admin on public.cursos for all using (public.eh_admin()) with check (public.eh_admin());
+drop policy if exists alunos_apagar on public.alunos;
+create policy alunos_apagar on public.alunos for delete using (public.eh_admin());
+drop policy if exists alunos_editar on public.alunos;
+create policy alunos_editar on public.alunos for update using (user_id = (select auth.uid()) or public.eh_admin()) with check (user_id = (select auth.uid()) or public.eh_admin());
+drop policy if exists insc_apagar on public.inscricoes;
+create policy insc_apagar on public.inscricoes for delete using (public.eh_admin() or (user_id = (select auth.uid()) and tipo = 'interesse'));
+drop policy if exists insc_criar on public.inscricoes;
+create policy insc_criar on public.inscricoes for insert with check (public.eh_admin() or (user_id = (select auth.uid()) and ((tipo = 'interesse' and status = 'Interesse') or (tipo = 'inscricao' and status = 'Nova' and public.curso_aberto(curso_id)))));
+-- insc_editar (alterar status) continua liberado para toda a equipe via eh_coord()
