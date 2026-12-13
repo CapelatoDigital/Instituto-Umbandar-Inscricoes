@@ -67,7 +67,7 @@ Em **Authentication → URL Configuration** (já feito):
 
 - Site no ar em **https://inscricoes.institutoumbandar.com.br** (também em instituto-umbandar-inscricoes.vercel.app).
 - Login Google em produção, marca verificada: a tela mostra "Instituto Umbandar".
-- Funções da equipe (aba Equipe): Desenvolvedor master (tudo; único que dá a função Desenvolvedor), Desenvolvedor (tudo), Administrador (tudo; na Equipe adiciona Administrador, Coordenação e Visualizador), Coordenação (inscritos/interesses/resumo, altera status, não exclui nem adiciona ninguém), Visualizador (só consulta).
+- Funções da equipe (aba Equipe): Desenvolvedor master (tudo; único que dá a função Desenvolvedor), Desenvolvedor (tudo), Administrador (tudo; na Equipe adiciona Administrador, Coordenação e Visualizador), Coordenação (inscritos/interesses/resumo, altera status, não exclui nem adiciona ninguém), Visualizador (só consulta Inscritos e Interesses, sem Resumo).
 - Desenvolvedor master: capelatodigital@gmail.com e sacerdotefelipecapelato@gmail.com. Só eles dão, mudam ou tiram a função Desenvolvedor; a função master não pode ser dada nem alterada pelo app (só direto no banco).
 - Desenvolvedor: andregumieri@gmail.com.
 - Histórico (aba só dos masters): registra automaticamente acessos e toda alteração da equipe (status, exclusões, cursos, equipe). Botão "Baixar planilha" gera um .csv que abre no Excel ou Google Planilhas. Começou em 13/12/2026. Administradora: carolalencar.alencar@gmail.com. Coordenação: yasmincasimiro1506@gmail.com (Yasmin).
