@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANO
 const S = {
   cursos: [], user: null, aluno: null, minhas: [], coord: false, carregado: false, erro: false,
   insc: [], equipe: [], sel: null, int: new Set(), exp: new Set(), enviado: null, busy: false,
-  papel: null, fCurso: 'Todos', fStatus: 'Todos', fInt: 'Todos', busca: '', confirm: null
+  papel: null, dono: false, fCurso: 'Todos', fStatus: 'Todos', fInt: 'Todos', busca: '', confirm: null
 };
 const STATUS = ['Nova', 'Confirmada', 'Paga', 'Lista de espera', 'Cancelada'];
 const ST_INT = ['Interesse', 'Avisado'];
@@ -240,7 +240,7 @@ function vResumo() {
   <section class="panel"><h2>Como conheceram o Umbandar</h2>${barras(como)}</section></div>`;
 }
 const FUNCOES = [
-  ['Desenvolvedor', 'Acesso total: inscritos, interesses, cursos, resumo e equipe. Pode excluir e definir as funções.'],
+  ['Desenvolvedor', 'Acesso total: inscritos, interesses, cursos, resumo e equipe. Pode excluir e definir as funções. Só capelatodigital e sacerdotefelipecapelato liberam essa função.'],
   ['Administrador', 'Tudo, menos a aba Equipe: altera status, exclui inscritos e interesses, cria e edita cursos.'],
   ['Coordenação', 'Inscritos, Interesses e Resumo. Altera status, marca avisados e chama no WhatsApp. Não exclui.'],
   ['Visualizador', 'Só consulta Inscritos, Interesses e Resumo. Não altera status nem exclui.']
@@ -248,9 +248,9 @@ const FUNCOES = [
 function vEquipe() {
   const eu = (S.user.email || '').toLowerCase();
   return `<div class="head"><div><h1>Equipe</h1><div class="sub">Escolha a função de cada pessoa. Quem entra com o e-mail do Google listado aqui vê o painel conforme a função.</div></div></div>
-  <section class="panel"><form class="row" id="feq" style="margin-bottom:12px"><div class="field" style="flex:3 1 220px"><label for="eq_mail">E-mail Google</label><input id="eq_mail" type="email" required placeholder="nome@gmail.com"></div><div class="field" style="flex:2 1 160px"><label for="eq_nome">Nome</label><input id="eq_nome"></div><div class="field" style="flex:1 1 150px"><label for="eq_papel">Acesso</label><select id="eq_papel">${PAPEIS.map(([k, l]) => `<option value="${k}"${k === 'coordenacao' ? ' selected' : ''}>${l}</option>`).join('')}</select></div><button class="btn pri" style="flex:0 0 auto;align-self:end">Adicionar</button></form>
+  <section class="panel"><form class="row" id="feq" style="margin-bottom:12px"><div class="field" style="flex:3 1 220px"><label for="eq_mail">E-mail Google</label><input id="eq_mail" type="email" required placeholder="nome@gmail.com"></div><div class="field" style="flex:2 1 160px"><label for="eq_nome">Nome</label><input id="eq_nome"></div><div class="field" style="flex:1 1 150px"><label for="eq_papel">Acesso</label><select id="eq_papel">${PAPEIS.filter(([k]) => k !== 'desenvolvedor' || S.dono).map(([k, l]) => `<option value="${k}"${k === 'coordenacao' ? ' selected' : ''}>${l}</option>`).join('')}</select></div><button class="btn pri" style="flex:0 0 auto;align-self:end">Adicionar</button></form>
   <div class="funcoes">${FUNCOES}</div>
-  <div class="list">${S.equipe.map(p => `<div class="item"><div class="main"><div class="nm">${esc(p.nome || p.email)}${p.email === eu ? ' (você)' : ''}</div><div class="sub">${esc(p.email)}</div></div>${p.email === eu ? `<span class="pill p-Aberto">${esc(nomePapel(p.papel))}</span>` : `<div class="acts"><select data-act="papel" data-id="${esc(p.email)}" aria-label="Acesso de ${esc(p.nome || p.email)}">${PAPEIS.map(([k, l]) => `<option value="${k}"${p.papel === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn sm danger" data-act="tirarEq" data-id="${esc(p.email)}">${S.confirm === p.email ? 'Confirmar' : 'Remover'}</button></div>`}</div>`).join('')}</div></section>`;
+  <div class="list">${S.equipe.map(p => `<div class="item"><div class="main"><div class="nm">${esc(p.nome || p.email)}${p.email === eu ? ' (você)' : ''}</div><div class="sub">${esc(p.email)}</div></div>${p.email === eu || (p.papel === 'desenvolvedor' && !S.dono) ? `<span class="pill p-Aberto">${esc(nomePapel(p.papel))}</span>` : `<div class="acts"><select data-act="papel" data-id="${esc(p.email)}" aria-label="Acesso de ${esc(p.nome || p.email)}">${PAPEIS.filter(([k]) => k !== 'desenvolvedor' || S.dono).map(([k, l]) => `<option value="${k}"${p.papel === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn sm danger" data-act="tirarEq" data-id="${esc(p.email)}">${S.confirm === p.email ? 'Confirmar' : 'Remover'}</button></div>`}</div>`).join('')}</div></section>`;
 }
 
 /* ================= Render ================= */
@@ -451,13 +451,13 @@ async function aoMudarSessao(session) {
   const u = session ? session.user : null;
   const mudou = (u && u.id) !== (S.user && S.user.id);
   S.user = u; if (!mudou) { render(); return; }
-  S.coord = false; S.papel = null; S.insc = [];
+  S.coord = false; S.papel = null; S.dono = false; S.insc = [];
   if (canal) { sb.removeChannel(canal); canal = null; }
   if (u) {
     recuperarEscolha();
     const { data } = await sb.rpc('meu_papel'); S.papel = data || null; S.coord = !!data;
     await carregarMeus();
-    if (S.coord) { carregarAdmin(); if (dev()) carregarEquipe(); tempoReal(); }
+    if (S.coord) { carregarAdmin(); if (dev()) { S.dono = !!(await sb.rpc('eh_dono')).data; carregarEquipe(); } tempoReal(); }
   }
   render();
 }

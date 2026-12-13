@@ -174,3 +174,12 @@ drop policy if exists coord_ler on public.coordenacao;
 create policy coord_ler on public.coordenacao for select using (public.eh_dev() or email = public.meu_email());
 drop policy if exists insc_editar on public.inscricoes;
 create policy insc_editar on public.inscricoes for update using (public.pode_editar()) with check (public.pode_editar());
+
+-- ===== Só os donos liberam a função Desenvolvedor (13/12/2026) =====
+create or replace function public.eh_dono() returns boolean language sql stable security definer set search_path to '' as $$
+  select public.meu_email() in ('capelatodigital@gmail.com','sacerdotefelipecapelato@gmail.com')
+    and exists (select 1 from public.coordenacao where email = public.meu_email() and ativo and papel = 'desenvolvedor') $$;
+drop policy if exists coord_admin on public.coordenacao;
+create policy coord_criar on public.coordenacao for insert with check (public.eh_dev() and (papel <> 'desenvolvedor' or public.eh_dono()));
+create policy coord_editar on public.coordenacao for update using (public.eh_dev() and (papel <> 'desenvolvedor' or public.eh_dono())) with check (public.eh_dev() and (papel <> 'desenvolvedor' or public.eh_dono()));
+create policy coord_apagar on public.coordenacao for delete using (public.eh_dev() and (papel <> 'desenvolvedor' or public.eh_dono()));
