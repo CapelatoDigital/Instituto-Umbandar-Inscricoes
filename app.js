@@ -12,7 +12,7 @@ const S = {
   insc: [], equipe: [], sel: null, int: new Set(), exp: new Set(), enviado: null, busy: false,
   papel: null, dono: false, hist: [], hPessoa: 'Todos', hPer: '30', hTipo: 'Tudo', fCurso: 'Todos', fStatus: 'Todos', fInt: 'Todos', busca: '', confirm: null
 };
-const STATUS = ['Nova', 'Confirmada', 'Paga', 'Lista de espera', 'Cancelada'];
+const STATUS = ['Inscrito', 'Confirmada', 'Paga', 'Lista de espera', 'Cancelada'];
 const ST_INT = ['Interesse', 'Avisado'];
 const COMO = ['Instagram', 'Indicação de amigo', 'WhatsApp', 'Já frequento o Umbandar', 'Google', 'Outro'];
 const MODS = ['Presencial', 'Online ao vivo', 'Online gravado', 'Híbrido'];
@@ -132,7 +132,7 @@ async function enviar(ev) {
     const { error: e1 } = await sb.from('alunos').upsert({ user_id: S.user.id, email: S.user.email || '', ...d, atualizado_em: new Date().toISOString() });
     if (e1) throw e1;
     const rows = [];
-    if (c) rows.push({ user_id: S.user.id, curso_id: c.id, tipo: 'inscricao', status: 'Nova', obs });
+    if (c) rows.push({ user_id: S.user.id, curso_id: c.id, tipo: 'inscricao', status: 'Inscrito', obs });
     ids.forEach(id => rows.push({ user_id: S.user.id, curso_id: id, tipo: 'interesse', status: 'Interesse', obs }));
     const { error: e2 } = await sb.from('inscricoes').upsert(rows, { onConflict: 'user_id,curso_id,tipo', ignoreDuplicates: true });
     if (e2) throw e2;
@@ -232,7 +232,7 @@ function vResumo() {
   const ocup = S.cursos.filter(c => c.aberto).map(c => { const n = ins.filter(i => i.curso_id === c.id).length, t = +c.vagas || 0; return `<div class="brow"><div class="t"><span>${esc(c.nome)}</span><b>${n}${t ? ' / ' + t : ''}</b></div><div class="bar"><i style="width:${t ? Math.min(100, n / t * 100) : Math.min(100, n * 5)}%"></i></div></div>`; }).join('');
   return `<div class="head"><h1>Resumo</h1></div>
   <div class="tiles"><div class="tile"><div class="k">Inscrições ativas</div><div class="v">${ins.length}</div></div>
-  <div class="tile"><div class="k">Aguardando contato</div><div class="v">${ins.filter(i => i.status === 'Nova').length}</div></div>
+  <div class="tile"><div class="k">Aguardando contato</div><div class="v">${ins.filter(i => i.status === 'Inscrito' || i.status === 'Nova').length}</div></div>
   <div class="tile"><div class="k">Confirmadas ou pagas</div><div class="v">${conf}</div></div>
   <div class="tile"><div class="k">Recebido (status Paga)</div><div class="v">${brl(rec)}</div></div>
   <div class="tile"><div class="k">Pessoas com interesse</div><div class="v">${new Set(it.map(i => i.user_id)).size}</div></div></div>
@@ -334,7 +334,7 @@ function confirmarRapida(c) {
     S.busy = true; $('#r_ok').disabled = true; $('#r_ok').textContent = 'Enviando…';
     try {
       if (Object.keys(upd).length) { const { error } = await sb.from('alunos').update({ ...upd, atualizado_em: new Date().toISOString() }).eq('user_id', S.user.id); if (error) throw error; }
-      const { error } = await sb.from('inscricoes').upsert([{ user_id: S.user.id, curso_id: c.id, tipo: 'inscricao', status: 'Nova', obs: $('#r_obs').value.trim() }], { onConflict: 'user_id,curso_id,tipo', ignoreDuplicates: true });
+      const { error } = await sb.from('inscricoes').upsert([{ user_id: S.user.id, curso_id: c.id, tipo: 'inscricao', status: 'Inscrito', obs: $('#r_obs').value.trim() }], { onConflict: 'user_id,curso_id,tipo', ignoreDuplicates: true });
       if (error) throw error;
       sb.functions.invoke('enviar-confirmacao', { body: { cursos: [c.id] } })
         .then(r => { if (r && r.data && r.data.enviado && S.enviado) { S.enviado.email = true; render(); } }).catch(() => {});

@@ -211,3 +211,14 @@ create policy coord_apagar on public.coordenacao for delete using (public.pode_d
 -- e pela função registrar_acesso() (no máximo 1 acesso a cada 30 min por pessoa). Leitura só para eh_dono() (masters).
 -- Ações de alunos nos próprios dados não entram. Mudanças feitas direto no banco aparecem como "Sistema (manutenção técnica)".
 -- Ver migrations "historico_equipe" e "historico_nomes_funcoes" no Supabase para o código completo.
+
+-- ===== Status "Nova" passa a se chamar "Inscrito" (13/12/2026) =====
+alter table public.inscricoes drop constraint if exists inscricoes_status_check;
+update public.inscricoes set status = 'Inscrito' where status = 'Nova';
+alter table public.inscricoes add constraint inscricoes_status_check check (status in ('Inscrito','Confirmada','Paga','Lista de espera','Cancelada','Interesse','Avisado'));
+alter table public.inscricoes alter column status set default 'Inscrito';
+create or replace function public.normaliza_status() returns trigger language plpgsql set search_path to '' as $$
+begin if new.status = 'Nova' then new.status := 'Inscrito'; end if; return new; end $$;
+create trigger t_normaliza before insert or update on public.inscricoes for each row execute function public.normaliza_status();
+drop policy if exists insc_criar on public.inscricoes;
+create policy insc_criar on public.inscricoes for insert with check (public.eh_admin() or (user_id = (select auth.uid()) and ((tipo = 'interesse' and status = 'Interesse') or (tipo = 'inscricao' and status in ('Inscrito','Nova') and public.curso_aberto(curso_id)))));
