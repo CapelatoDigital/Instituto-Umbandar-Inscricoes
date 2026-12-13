@@ -67,8 +67,8 @@ Em **Authentication → URL Configuration** (já feito):
 
 - Site no ar em **https://inscricoes.institutoumbandar.com.br** (também em instituto-umbandar-inscricoes.vercel.app).
 - Login Google em produção, marca verificada: a tela mostra "Instituto Umbandar".
-- Coordenação (aba Equipe), acesso Administração: capelatodigital@gmail.com, sacerdotefelipecapelato@gmail.com, andregumieri@gmail.com, carolalencar.alencar@gmail.com.
-- Acesso Atendimento (vê inscritos, interesses e resumo; altera status e chama no WhatsApp; não exclui nem mexe em cursos/equipe): yasmincasimiro1506@gmail.com (Yasmin).
+- Funções da equipe (aba Equipe): Desenvolvedor (tudo, inclusive Equipe), Administrador (tudo menos Equipe; exclui e edita cursos), Coordenação (inscritos/interesses/resumo, altera status, não exclui), Visualizador (só consulta).
+- Desenvolvedores: capelatodigital@gmail.com, sacerdotefelipecapelato@gmail.com, andregumieri@gmail.com. Administradora: carolalencar.alencar@gmail.com. Coordenação: yasmincasimiro1506@gmail.com (Yasmin).
 - Contato da Coordenação de Cursos: WhatsApp (11) 91348-7777. Chave Pix dos cursos: (11) 96321-7777.
 
 ### E-mail de confirmação para o aluno (funcionando desde 13/12/2026)

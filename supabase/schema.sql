@@ -157,3 +157,20 @@ create policy insc_apagar on public.inscricoes for delete using (public.eh_admin
 drop policy if exists insc_criar on public.inscricoes;
 create policy insc_criar on public.inscricoes for insert with check (public.eh_admin() or (user_id = (select auth.uid()) and ((tipo = 'interesse' and status = 'Interesse') or (tipo = 'inscricao' and status = 'Nova' and public.curso_aberto(curso_id)))));
 -- insc_editar (alterar status) continua liberado para toda a equipe via eh_coord()
+
+-- ===== Quatro funções (13/12/2026): desenvolvedor, administrador, coordenacao, visualizador =====
+alter table public.coordenacao drop constraint if exists coordenacao_papel_check;
+alter table public.coordenacao alter column papel set default 'coordenacao';
+alter table public.coordenacao add constraint coordenacao_papel_check check (papel in ('desenvolvedor','administrador','coordenacao','visualizador'));
+create or replace function public.eh_dev() returns boolean language sql stable security definer set search_path to '' as $$
+  select exists (select 1 from public.coordenacao where email = public.meu_email() and ativo and papel = 'desenvolvedor') $$;
+create or replace function public.eh_admin() returns boolean language sql stable security definer set search_path to '' as $$
+  select exists (select 1 from public.coordenacao where email = public.meu_email() and ativo and papel in ('desenvolvedor','administrador')) $$;
+create or replace function public.pode_editar() returns boolean language sql stable security definer set search_path to '' as $$
+  select exists (select 1 from public.coordenacao where email = public.meu_email() and ativo and papel in ('desenvolvedor','administrador','coordenacao')) $$;
+drop policy if exists coord_admin on public.coordenacao;
+create policy coord_admin on public.coordenacao for all using (public.eh_dev()) with check (public.eh_dev());
+drop policy if exists coord_ler on public.coordenacao;
+create policy coord_ler on public.coordenacao for select using (public.eh_dev() or email = public.meu_email());
+drop policy if exists insc_editar on public.inscricoes;
+create policy insc_editar on public.inscricoes for update using (public.pode_editar()) with check (public.pode_editar());
