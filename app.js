@@ -33,10 +33,10 @@ const opts = (a, sel) => a.map(o => `<option${o === sel ? ' selected' : ''}>${es
 const curso = id => S.cursos.find(c => c.id === id);
 const abertos = () => S.cursos.filter(c => c.aberto).sort((x, y) => (x.inicio || '9999').localeCompare(y.inicio || '9999') || (x.ordem ?? 999) - (y.ordem ?? 999));
 const fechados = () => S.cursos.filter(c => !c.aberto);
-const PAPEIS = [['desenvolvedor', 'Desenvolvedor'], ['administrador', 'Administrador'], ['coordenacao', 'Coordenação'], ['visualizador', 'Visualizador']];
+const PAPEIS = [['master', 'Desenvolvedor master'], ['desenvolvedor', 'Desenvolvedor'], ['administrador', 'Administrador'], ['coordenacao', 'Coordenação'], ['visualizador', 'Visualizador']];
 const nomePapel = k => (PAPEIS.find(p => p[0] === k) || [k, k])[1];
-const dev = () => S.coord && S.papel === 'desenvolvedor';
-const admin = () => S.coord && ['desenvolvedor', 'administrador'].includes(S.papel);
+const dev = () => S.coord && ['master', 'desenvolvedor'].includes(S.papel);
+const admin = () => S.coord && ['master', 'desenvolvedor', 'administrador'].includes(S.papel);
 const edita = () => S.coord && S.papel !== 'visualizador';
 const podeVer = v => v === 'equipe' ? dev() : v === 'cursos' ? admin() : true;
 const view = () => { const h = location.hash.slice(1); return S.coord && VIEWS.includes(h) && podeVer(h) ? h : 'inscrever'; };
@@ -240,7 +240,8 @@ function vResumo() {
   <section class="panel"><h2>Como conheceram o Umbandar</h2>${barras(como)}</section></div>`;
 }
 const FUNCOES = [
-  ['Desenvolvedor', 'Acesso total: inscritos, interesses, cursos, resumo e equipe. Pode excluir e definir as funções. Só capelatodigital e sacerdotefelipecapelato liberam essa função.'],
+  ['Desenvolvedor master', 'Acesso total. Só ele libera, muda ou tira a função Desenvolvedor. Exclusivo de capelatodigital e sacerdotefelipecapelato.'],
+  ['Desenvolvedor', 'Acesso total: inscritos, interesses, cursos, resumo e equipe. Define as funções Administrador, Coordenação e Visualizador.'],
   ['Administrador', 'Tudo, menos a aba Equipe: altera status, exclui inscritos e interesses, cria e edita cursos.'],
   ['Coordenação', 'Inscritos, Interesses e Resumo. Altera status, marca avisados e chama no WhatsApp. Não exclui.'],
   ['Visualizador', 'Só consulta Inscritos, Interesses e Resumo. Não altera status nem exclui.']
@@ -248,9 +249,9 @@ const FUNCOES = [
 function vEquipe() {
   const eu = (S.user.email || '').toLowerCase();
   return `<div class="head"><div><h1>Equipe</h1><div class="sub">Escolha a função de cada pessoa. Quem entra com o e-mail do Google listado aqui vê o painel conforme a função.</div></div></div>
-  <section class="panel"><form class="row" id="feq" style="margin-bottom:12px"><div class="field" style="flex:3 1 220px"><label for="eq_mail">E-mail Google</label><input id="eq_mail" type="email" required placeholder="nome@gmail.com"></div><div class="field" style="flex:2 1 160px"><label for="eq_nome">Nome</label><input id="eq_nome"></div><div class="field" style="flex:1 1 150px"><label for="eq_papel">Acesso</label><select id="eq_papel">${PAPEIS.filter(([k]) => k !== 'desenvolvedor' || S.dono).map(([k, l]) => `<option value="${k}"${k === 'coordenacao' ? ' selected' : ''}>${l}</option>`).join('')}</select></div><button class="btn pri" style="flex:0 0 auto;align-self:end">Adicionar</button></form>
+  <section class="panel"><form class="row" id="feq" style="margin-bottom:12px"><div class="field" style="flex:3 1 220px"><label for="eq_mail">E-mail Google</label><input id="eq_mail" type="email" required placeholder="nome@gmail.com"></div><div class="field" style="flex:2 1 160px"><label for="eq_nome">Nome</label><input id="eq_nome"></div><div class="field" style="flex:1 1 150px"><label for="eq_papel">Acesso</label><select id="eq_papel">${PAPEIS.filter(([k]) => k !== 'master' && (k !== 'desenvolvedor' || S.dono)).map(([k, l]) => `<option value="${k}"${k === 'coordenacao' ? ' selected' : ''}>${l}</option>`).join('')}</select></div><button class="btn pri" style="flex:0 0 auto;align-self:end">Adicionar</button></form>
   <div class="funcoes">${FUNCOES}</div>
-  <div class="list">${S.equipe.map(p => `<div class="item"><div class="main"><div class="nm">${esc(p.nome || p.email)}${p.email === eu ? ' (você)' : ''}</div><div class="sub">${esc(p.email)}</div></div>${p.email === eu || (p.papel === 'desenvolvedor' && !S.dono) ? `<span class="pill p-Aberto">${esc(nomePapel(p.papel))}</span>` : `<div class="acts"><select data-act="papel" data-id="${esc(p.email)}" aria-label="Acesso de ${esc(p.nome || p.email)}">${PAPEIS.filter(([k]) => k !== 'desenvolvedor' || S.dono).map(([k, l]) => `<option value="${k}"${p.papel === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn sm danger" data-act="tirarEq" data-id="${esc(p.email)}">${S.confirm === p.email ? 'Confirmar' : 'Remover'}</button></div>`}</div>`).join('')}</div></section>`;
+  <div class="list">${S.equipe.map(p => `<div class="item"><div class="main"><div class="nm">${esc(p.nome || p.email)}${p.email === eu ? ' (você)' : ''}</div><div class="sub">${esc(p.email)}</div></div>${p.email === eu || p.papel === 'master' || (p.papel === 'desenvolvedor' && !S.dono) ? `<span class="pill p-Aberto">${esc(nomePapel(p.papel))}</span>` : `<div class="acts"><select data-act="papel" data-id="${esc(p.email)}" aria-label="Acesso de ${esc(p.nome || p.email)}">${PAPEIS.filter(([k]) => k !== 'master' && (k !== 'desenvolvedor' || S.dono)).map(([k, l]) => `<option value="${k}"${p.papel === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn sm danger" data-act="tirarEq" data-id="${esc(p.email)}">${S.confirm === p.email ? 'Confirmar' : 'Remover'}</button></div>`}</div>`).join('')}</div></section>`;
 }
 
 /* ================= Render ================= */

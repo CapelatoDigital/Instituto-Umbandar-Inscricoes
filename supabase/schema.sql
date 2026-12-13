@@ -183,3 +183,11 @@ drop policy if exists coord_admin on public.coordenacao;
 create policy coord_criar on public.coordenacao for insert with check (public.eh_dev() and (papel <> 'desenvolvedor' or public.eh_dono()));
 create policy coord_editar on public.coordenacao for update using (public.eh_dev() and (papel <> 'desenvolvedor' or public.eh_dono())) with check (public.eh_dev() and (papel <> 'desenvolvedor' or public.eh_dono()));
 create policy coord_apagar on public.coordenacao for delete using (public.eh_dev() and (papel <> 'desenvolvedor' or public.eh_dono()));
+
+-- ===== Função "master" (13/12/2026): capelatodigital e sacerdotefelipecapelato =====
+-- master: acesso total e único que libera/muda/tira Desenvolvedor. Ninguém pelo app cria, muda ou remove um master.
+alter table public.coordenacao drop constraint if exists coordenacao_papel_check;
+alter table public.coordenacao add constraint coordenacao_papel_check check (papel in ('master','desenvolvedor','administrador','coordenacao','visualizador'));
+update public.coordenacao set papel = 'master' where email in ('capelatodigital@gmail.com','sacerdotefelipecapelato@gmail.com');
+-- eh_dono(): e-mail na lista E papel master. eh_dev/eh_admin/pode_editar incluem 'master'.
+-- Políticas coord_criar/editar/apagar: eh_dev() and papel <> 'master' and (papel <> 'desenvolvedor' or eh_dono())

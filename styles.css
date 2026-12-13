@@ -144,7 +144,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .linkbtn{background:none;border:0;padding:6px 0 0;color:var(--accent);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;align-self:flex-start}
 .sub.duvida{color:var(--bad);font-size:14px}
 
-.funcoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:4px 0 16px}
+.funcoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:4px 0 16px}
 .funcoes div{background:var(--bg);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
 .funcoes b{color:var(--ink);font-size:14px}
 .ci button[disabled]{cursor:default;opacity:1}
