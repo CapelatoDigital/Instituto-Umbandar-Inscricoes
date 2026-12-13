@@ -129,7 +129,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 @media (max-width:900px){
  .grid2{grid-template-columns:minmax(0,1fr)}
  nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid #e2e6e2;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));overflow-x:auto}
- nav a{flex:1 1 0;text-align:center;padding:10px 2px;font-size:12px;white-space:nowrap}
+ nav a{flex:1 0 auto;text-align:center;padding:10px 8px;font-size:12px;white-space:nowrap}
+ nav{justify-content:flex-start;scrollbar-width:none}
+ nav::-webkit-scrollbar{display:none}
  body.coord{padding-bottom:70px}
  nav:not([hidden])+#conta{margin-left:auto}
  .logo{height:38px}

@@ -10,13 +10,13 @@ const sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANO
 const S = {
   cursos: [], user: null, aluno: null, minhas: [], coord: false, carregado: false, erro: false,
   insc: [], equipe: [], sel: null, int: new Set(), exp: new Set(), enviado: null, busy: false,
-  papel: null, dono: false, fCurso: 'Todos', fStatus: 'Todos', fInt: 'Todos', busca: '', confirm: null
+  papel: null, dono: false, hist: [], hPessoa: 'Todos', hPer: '30', hTipo: 'Tudo', fCurso: 'Todos', fStatus: 'Todos', fInt: 'Todos', busca: '', confirm: null
 };
 const STATUS = ['Nova', 'Confirmada', 'Paga', 'Lista de espera', 'Cancelada'];
 const ST_INT = ['Interesse', 'Avisado'];
 const COMO = ['Instagram', 'Indicação de amigo', 'WhatsApp', 'Já frequento o Umbandar', 'Google', 'Outro'];
 const MODS = ['Presencial', 'Online ao vivo', 'Online gravado', 'Híbrido'];
-const VIEWS = ['inscrever', 'inscritos', 'interesses', 'cursos', 'resumo', 'equipe'];
+const VIEWS = ['inscrever', 'inscritos', 'interesses', 'cursos', 'resumo', 'equipe', 'historico'];
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38,7 +38,7 @@ const nomePapel = k => (PAPEIS.find(p => p[0] === k) || [k, k])[1];
 const dev = () => S.coord && ['master', 'desenvolvedor'].includes(S.papel);
 const admin = () => S.coord && ['master', 'desenvolvedor', 'administrador'].includes(S.papel);
 const edita = () => S.coord && S.papel !== 'visualizador';
-const podeVer = v => v === 'equipe' || v === 'cursos' ? admin() : true;
+const podeVer = v => v === 'historico' ? S.coord && S.dono : v === 'equipe' || v === 'cursos' ? admin() : true;
 const view = () => { const h = location.hash.slice(1); return S.coord && VIEWS.includes(h) && podeVer(h) ? h : 'inscrever'; };
 function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3000); }
 function erroMsg(e) { console.error(e); return 'Não foi possível salvar. Verifique a internet e tente de novo.'; }
@@ -254,11 +254,46 @@ function vEquipe() {
   <div class="list">${S.equipe.map(p => `<div class="item"><div class="main"><div class="nm">${esc(p.nome || p.email)}${p.email === eu ? ' (você)' : ''}</div><div class="sub">${esc(p.email)}</div></div>${p.email === eu || p.papel === 'master' || (p.papel === 'desenvolvedor' && !S.dono) ? `<span class="pill p-Aberto">${esc(nomePapel(p.papel))}</span>` : `<div class="acts"><select data-act="papel" data-id="${esc(p.email)}" aria-label="Acesso de ${esc(p.nome || p.email)}">${PAPEIS.filter(([k]) => k !== 'master' && (k !== 'desenvolvedor' || S.dono)).map(([k, l]) => `<option value="${k}"${p.papel === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn sm danger" data-act="tirarEq" data-id="${esc(p.email)}">${S.confirm === p.email ? 'Confirmar' : 'Remover'}</button></div>`}</div>`).join('')}</div></section>`;
 }
 
+/* ================= Histórico (só masters) ================= */
+function filtrarHist() {
+  const lim = S.hPer === 'Tudo' ? 0 : S.hPer === 'hoje' ? new Date().setHours(0, 0, 0, 0) : Date.now() - (+S.hPer) * 864e5;
+  const q = S.busca.toLowerCase();
+  return S.hist.filter(h => (S.hPessoa === 'Todos' || (h.email || 'sistema') === S.hPessoa) && (!lim || new Date(h.quando) >= lim) &&
+    (S.hTipo === 'Tudo' || (S.hTipo === 'Acessos' ? h.acao === 'Acesso' : h.acao !== 'Acesso')) &&
+    (!q || [h.nome, h.email, h.descricao, h.area].join(' ').toLowerCase().includes(q)));
+}
+function vHistorico() {
+  const pessoas = [...new Map(S.hist.map(h => [h.email || 'sistema', h.nome || h.email || 'Sistema'])).entries()];
+  const fs = filtrarHist();
+  const chip = (act, val, atual, txt) => `<button class="chip${atual === val ? ' on' : ''}" data-act="${act}" data-c="${esc(val)}">${esc(txt)}</button>`;
+  const ac = { Acesso: 'p-Aberto', Criou: 'p-Nova', Alterou: 'p-Lista', Excluiu: 'p-Cancelada' };
+  return `<div class="head"><div><h1>Histórico</h1><div class="sub">Tudo o que a equipe faz no painel, registrado automaticamente. Só os Desenvolvedores master veem esta aba.</div></div><div class="row" style="flex:0 0 auto;gap:8px"><button class="btn" data-act="atualizarHist">Atualizar</button><button class="btn pri" data-act="baixarHist" ${fs.length ? '' : 'disabled'}>Baixar planilha</button></div></div>
+  <div class="chips">${chip('hper', 'hoje', S.hPer, 'Hoje')}${chip('hper', '7', S.hPer, 'Últimos 7 dias')}${chip('hper', '30', S.hPer, 'Últimos 30 dias')}${chip('hper', 'Tudo', S.hPer, 'Tudo')}</div>
+  <div class="chips">${chip('htipo', 'Tudo', S.hTipo, 'Acessos e alterações')}${chip('htipo', 'Alteracoes', S.hTipo, 'Só alterações')}${chip('htipo', 'Acessos', S.hTipo, 'Só acessos')}</div>
+  <div class="chips">${chip('hpes', 'Todos', S.hPessoa, 'Toda a equipe')}${pessoas.map(([e, n]) => chip('hpes', e, S.hPessoa, n)).join('')}</div>
+  <section class="panel"><div class="field" style="margin-bottom:8px"><input id="busca" placeholder="Buscar por pessoa, aluno ou curso" value="${esc(S.busca)}"></div>
+  ${fs.length ? `<div class="list">${fs.map(h => `<div class="item hist"><div class="main"><div class="sub">${esc(dh(h.quando))} · <b>${esc(h.nome || h.email || 'Sistema')}</b>${h.papel ? ' · ' + esc(nomePapel(h.papel)) : ''}</div><div class="nm" style="font-weight:500">${esc(h.descricao)}</div></div><div class="acts"><span class="pill ${ac[h.acao] || ''}">${esc(h.acao)}</span>${h.area ? `<span class="sub">${esc(h.area)}</span>` : ''}</div></div>`).join('')}</div>` : '<div class="empty"><b>Nada registrado neste filtro</b>O histórico começa a contar a partir de 13/12/2026.</div>'}</section>`;
+}
+function baixarHist() {
+  const fs = filtrarHist(), cl = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const linhas = [['Data', 'Hora', 'Pessoa', 'E-mail', 'Função', 'Ação', 'Área', 'Descrição']].concat(fs.map(h => {
+    const d = new Date(h.quando);
+    return [`${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`, `${pad(d.getHours())}:${pad(d.getMinutes())}`, h.nome || 'Sistema', h.email || '', h.papel ? nomePapel(h.papel) : '', h.acao, h.area || '', h.descricao];
+  }));
+  const csv = '\ufeff' + linhas.map(l => l.map(cl).join(';')).join('\r\n');
+  const a = document.createElement('a'), hoje = new Date();
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `historico-equipe-umbandar-${hoje.getFullYear()}-${pad(hoje.getMonth() + 1)}-${pad(hoje.getDate())}.csv`;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast('Planilha baixada – abre no Excel ou Google Planilhas');
+}
+
 /* ================= Render ================= */
 function render() {
   const v = view();
   $('#nav').hidden = !S.coord; document.body.classList.toggle('coord', S.coord);
   document.querySelectorAll('#nav a').forEach(a => { a.classList.toggle('on', a.dataset.v === v); a.hidden = !podeVer(a.dataset.v); });
+  const ativo = document.querySelector('#nav a.on'); if (ativo && innerWidth <= 900) ativo.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const u = S.user, meta = (u && u.user_metadata) || {};
   $('#conta').innerHTML = u ? `${meta.avatar_url ? `<img src="${esc(meta.avatar_url)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="nome">${esc((meta.full_name || u.email || '').split(' ')[0])}</span><button class="sair" data-act="sair">Sair</button>` : '';
   if (!S.carregado) return;
@@ -266,7 +301,7 @@ function render() {
   const keep = {}; document.querySelectorAll('#finsc input,#finsc select,#finsc textarea,#feq input').forEach(e => { if (e.id) keep[e.id] = e.type === 'checkbox' ? e.checked : e.value; });
   const ja = (document.querySelector('input[name=i_ja]:checked') || {}).value;
   $('#app').innerHTML = (S.erro ? '<div class="banner">Não foi possível carregar os dados. Verifique a internet e recarregue a página.</div>' : '') +
-    ({ inscrever: vInscrever, inscritos: vInscritos, interesses: vInteresses, cursos: vCursos, resumo: vResumo, equipe: vEquipe }[v])();
+    ({ inscrever: vInscrever, inscritos: vInscritos, interesses: vInteresses, cursos: vCursos, resumo: vResumo, equipe: vEquipe, historico: vHistorico }[v])();
   for (const [k, val] of Object.entries(keep)) { const e = document.getElementById(k); if (e && !e.readOnly) { if (e.type === 'checkbox') e.checked = val; else e.value = val; } }
   if (ja) { const e = document.querySelector(`input[name=i_ja][value="${ja}"]`); if (e) e.checked = true; }
   if (fid) { const el = document.getElementById(fid); if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
@@ -365,6 +400,11 @@ document.addEventListener('click', async ev => {
   else if (a === 'sel') { if (S.user && S.aluno && S.aluno.nome && S.aluno.whatsapp && S.sel !== id) { confirmarRapida(curso(id)); return; } S.sel = S.sel === id ? null : id; render(); if (S.sel) $('#finsc')?.scrollIntoView({ behavior: 'smooth' }); }
   else if (a === 'editarDados') { fechar(); S.sel = id; render(); $('#finsc')?.scrollIntoView({ behavior: 'smooth' }); }
   else if (a === 'nova') { S.enviado = null; render(); }
+  else if (a === 'hper') { S.hPer = b.dataset.c; render(); }
+  else if (a === 'htipo') { S.hTipo = b.dataset.c; render(); }
+  else if (a === 'hpes') { S.hPessoa = b.dataset.c; render(); }
+  else if (a === 'atualizarHist') { await carregarHist(); toast('Histórico atualizado'); }
+  else if (a === 'baixarHist') baixarHist();
   else if (a === 'fc') { S.fCurso = b.dataset.c; render(); }
   else if (a === 'fs') { S.fStatus = b.dataset.c; render(); }
   else if (a === 'fi') { S.fInt = b.dataset.c; render(); }
@@ -416,7 +456,7 @@ document.addEventListener('change', async ev => {
 });
 document.addEventListener('input', ev => { if (ev.target.id === 'busca') { S.busca = ev.target.value; render(); } });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('#modal').hidden) fechar(); });
-addEventListener('hashchange', () => { S.confirm = null; S.busca = ''; render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { S.confirm = null; S.busca = ''; render(); scrollTo(0, 0); if (view() === 'historico') carregarHist(); });
 
 /* ================= Dados ================= */
 async function carregarCursos() {
@@ -433,7 +473,13 @@ async function carregarMeus() {
   ]);
   S.aluno = a.data || null; S.minhas = m.data || [];
 }
+async function carregarHist() {
+  if (!S.dono) return;
+  const { data, error } = await sb.from('historico').select('id,quando,email,nome,papel,acao,area,descricao').order('quando', { ascending: false }).limit(5000);
+  if (!error) { S.hist = data || []; render(); }
+}
 async function carregarAdmin() {
+  if (S.dono) carregarHist();
   if (!S.coord) return;
   const { data, error } = await sb.from('inscricoes').select('id,user_id,curso_id,tipo,status,obs,criado_em,alunos(nome,email,whatsapp,endereco,ja_fez,como)').order('criado_em', { ascending: false }).limit(5000);
   if (!error) S.insc = data; render();
@@ -458,7 +504,8 @@ async function aoMudarSessao(session) {
     recuperarEscolha();
     const { data } = await sb.rpc('meu_papel'); S.papel = data || null; S.coord = !!data;
     await carregarMeus();
-    if (S.coord) { carregarAdmin(); if (admin()) { S.dono = !!(await sb.rpc('eh_dono')).data; carregarEquipe(); } tempoReal(); }
+    if (S.coord) { carregarAdmin(); sb.rpc('registrar_acesso').then(() => {}, () => {});
+    if (admin()) { S.dono = !!(await sb.rpc('eh_dono')).data; carregarEquipe(); if (S.dono) carregarHist(); } tempoReal(); }
   }
   render();
 }

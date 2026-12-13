@@ -205,3 +205,9 @@ create policy coord_ler on public.coordenacao for select using (public.eh_admin(
 create policy coord_criar on public.coordenacao for insert with check (public.pode_dar_papel(papel));
 create policy coord_editar on public.coordenacao for update using (public.pode_dar_papel(papel)) with check (public.pode_dar_papel(papel));
 create policy coord_apagar on public.coordenacao for delete using (public.pode_dar_papel(papel));
+
+-- ===== Histórico da equipe (13/12/2026) =====
+-- Tabela public.historico, preenchida só por gatilhos (security definer) em inscricoes, cursos, coordenacao e alunos,
+-- e pela função registrar_acesso() (no máximo 1 acesso a cada 30 min por pessoa). Leitura só para eh_dono() (masters).
+-- Ações de alunos nos próprios dados não entram. Mudanças feitas direto no banco aparecem como "Sistema (manutenção técnica)".
+-- Ver migrations "historico_equipe" e "historico_nomes_funcoes" no Supabase para o código completo.
