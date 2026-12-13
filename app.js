@@ -33,12 +33,12 @@ const opts = (a, sel) => a.map(o => `<option${o === sel ? ' selected' : ''}>${es
 const curso = id => S.cursos.find(c => c.id === id);
 const abertos = () => S.cursos.filter(c => c.aberto).sort((x, y) => (x.inicio || '9999').localeCompare(y.inicio || '9999') || (x.ordem ?? 999) - (y.ordem ?? 999));
 const fechados = () => S.cursos.filter(c => !c.aberto);
-const PAPEIS = [['master', 'Desenvolvedor master'], ['desenvolvedor', 'Desenvolvedor'], ['administrador', 'Administrador'], ['coordenacao', 'Coordenação'], ['visualizador', 'Visualizador']];
+const PAPEIS = [['master', 'Desenvolvedor master'], ['desenvolvedor', 'Desenvolvedor'], ['administrador', 'Administrador'], ['financeiro', 'Financeiro'], ['coordenacao', 'Coordenação'], ['visualizador', 'Visualizador']];
 const nomePapel = k => (PAPEIS.find(p => p[0] === k) || [k, k])[1];
 const dev = () => S.coord && ['master', 'desenvolvedor'].includes(S.papel);
 const admin = () => S.coord && ['master', 'desenvolvedor', 'administrador'].includes(S.papel);
 const edita = () => S.coord && S.papel !== 'visualizador';
-const podeVer = v => v === 'historico' ? S.coord && S.dono : v === 'equipe' || v === 'cursos' ? admin() : v === 'resumo' ? admin() : true;
+const podeVer = v => v === 'historico' ? S.coord && S.dono : v === 'equipe' || v === 'cursos' ? admin() : v === 'resumo' ? admin() || (S.coord && S.papel === 'financeiro') : true;
 const view = () => { const h = location.hash.slice(1); return S.coord && VIEWS.includes(h) && podeVer(h) ? h : 'inscrever'; };
 function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3000); }
 function erroMsg(e) { console.error(e); return 'Não foi possível salvar. Verifique a internet e tente de novo.'; }
@@ -241,8 +241,9 @@ function vResumo() {
 }
 const FUNCOES = [
   ['Desenvolvedor master', 'Acesso total. Só ele libera, muda ou tira a função Desenvolvedor. Exclusivo de capelatodigital e sacerdotefelipecapelato.'],
-  ['Desenvolvedor', 'Acesso total: inscritos, interesses, cursos, resumo e equipe. Adiciona Administradores, Coordenação e Visualizadores.'],
-  ['Administrador', 'Altera status, exclui inscritos e interesses, cria e edita cursos. Na Equipe, adiciona Administradores, Coordenação e Visualizadores.'],
+  ['Desenvolvedor', 'Acesso total: inscritos, interesses, cursos, resumo e equipe. Adiciona Administradores, Financeiro, Coordenação e Visualizadores.'],
+  ['Administrador', 'Altera status, exclui inscritos e interesses, cria e edita cursos. Na Equipe, adiciona Administradores, Financeiro, Coordenação e Visualizadores.'],
+  ['Financeiro', 'Inscritos, Interesses e Resumo (valores e ocupação). Altera status, marca avisados e chama no WhatsApp. Não exclui nem adiciona ninguém.'],
   ['Coordenação', 'Inscritos e Interesses. Altera status, marca avisados e chama no WhatsApp. Não vê o Resumo, não exclui nem adiciona ninguém.'],
   ['Visualizador', 'Só consulta Inscritos e Interesses. Não vê o Resumo, não altera status, não exclui nem adiciona ninguém.']
 ].map(([t, d]) => `<div><b>${t}</b><span>${d}</span></div>`).join('');

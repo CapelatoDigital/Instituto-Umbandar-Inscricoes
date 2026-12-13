@@ -222,3 +222,8 @@ begin if new.status = 'Nova' then new.status := 'Inscrito'; end if; return new; 
 create trigger t_normaliza before insert or update on public.inscricoes for each row execute function public.normaliza_status();
 drop policy if exists insc_criar on public.inscricoes;
 create policy insc_criar on public.inscricoes for insert with check (public.eh_admin() or (user_id = (select auth.uid()) and ((tipo = 'interesse' and status = 'Interesse') or (tipo = 'inscricao' and status in ('Inscrito','Nova') and public.curso_aberto(curso_id)))));
+
+-- ===== Função "financeiro" (13/12/2026): igual à coordenação + aba Resumo =====
+alter table public.coordenacao drop constraint if exists coordenacao_papel_check;
+alter table public.coordenacao add constraint coordenacao_papel_check check (papel in ('master','desenvolvedor','administrador','financeiro','coordenacao','visualizador'));
+-- pode_editar() inclui 'financeiro'; pode_dar_papel(): admin/dev/master dão administrador, financeiro, coordenacao, visualizador.
