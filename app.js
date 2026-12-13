@@ -38,7 +38,7 @@ const nomePapel = k => (PAPEIS.find(p => p[0] === k) || [k, k])[1];
 const dev = () => S.coord && ['master', 'desenvolvedor'].includes(S.papel);
 const admin = () => S.coord && ['master', 'desenvolvedor', 'administrador'].includes(S.papel);
 const edita = () => S.coord && S.papel !== 'visualizador';
-const podeVer = v => v === 'equipe' ? dev() : v === 'cursos' ? admin() : true;
+const podeVer = v => v === 'equipe' || v === 'cursos' ? admin() : true;
 const view = () => { const h = location.hash.slice(1); return S.coord && VIEWS.includes(h) && podeVer(h) ? h : 'inscrever'; };
 function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3000); }
 function erroMsg(e) { console.error(e); return 'Não foi possível salvar. Verifique a internet e tente de novo.'; }
@@ -241,10 +241,10 @@ function vResumo() {
 }
 const FUNCOES = [
   ['Desenvolvedor master', 'Acesso total. Só ele libera, muda ou tira a função Desenvolvedor. Exclusivo de capelatodigital e sacerdotefelipecapelato.'],
-  ['Desenvolvedor', 'Acesso total: inscritos, interesses, cursos, resumo e equipe. Define as funções Administrador, Coordenação e Visualizador.'],
-  ['Administrador', 'Tudo, menos a aba Equipe: altera status, exclui inscritos e interesses, cria e edita cursos.'],
-  ['Coordenação', 'Inscritos, Interesses e Resumo. Altera status, marca avisados e chama no WhatsApp. Não exclui.'],
-  ['Visualizador', 'Só consulta Inscritos, Interesses e Resumo. Não altera status nem exclui.']
+  ['Desenvolvedor', 'Acesso total: inscritos, interesses, cursos, resumo e equipe. Adiciona Administradores, Coordenação e Visualizadores.'],
+  ['Administrador', 'Altera status, exclui inscritos e interesses, cria e edita cursos. Na Equipe, adiciona Administradores, Coordenação e Visualizadores.'],
+  ['Coordenação', 'Inscritos, Interesses e Resumo. Altera status, marca avisados e chama no WhatsApp. Não exclui nem adiciona ninguém.'],
+  ['Visualizador', 'Só consulta Inscritos, Interesses e Resumo. Não altera status, não exclui nem adiciona ninguém.']
 ].map(([t, d]) => `<div><b>${t}</b><span>${d}</span></div>`).join('');
 function vEquipe() {
   const eu = (S.user.email || '').toLowerCase();
@@ -458,7 +458,7 @@ async function aoMudarSessao(session) {
     recuperarEscolha();
     const { data } = await sb.rpc('meu_papel'); S.papel = data || null; S.coord = !!data;
     await carregarMeus();
-    if (S.coord) { carregarAdmin(); if (dev()) { S.dono = !!(await sb.rpc('eh_dono')).data; carregarEquipe(); } tempoReal(); }
+    if (S.coord) { carregarAdmin(); if (admin()) { S.dono = !!(await sb.rpc('eh_dono')).data; carregarEquipe(); } tempoReal(); }
   }
   render();
 }

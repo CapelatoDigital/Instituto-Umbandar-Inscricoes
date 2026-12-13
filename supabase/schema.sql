@@ -191,3 +191,17 @@ alter table public.coordenacao add constraint coordenacao_papel_check check (pap
 update public.coordenacao set papel = 'master' where email in ('capelatodigital@gmail.com','sacerdotefelipecapelato@gmail.com');
 -- eh_dono(): e-mail na lista E papel master. eh_dev/eh_admin/pode_editar incluem 'master'.
 -- Políticas coord_criar/editar/apagar: eh_dev() and papel <> 'master' and (papel <> 'desenvolvedor' or eh_dono())
+
+-- ===== Administrador também gerencia a Equipe (13/12/2026) =====
+-- Administrador/Desenvolvedor/master dão administrador, coordenacao, visualizador. Só master dá desenvolvedor. Ninguém dá master.
+create or replace function public.pode_dar_papel(p text) returns boolean language sql stable security definer set search_path to '' as $$
+  select (public.eh_admin() and p in ('administrador','coordenacao','visualizador'))
+      or (public.eh_dono() and p = 'desenvolvedor') $$;
+drop policy if exists coord_ler on public.coordenacao;
+drop policy if exists coord_criar on public.coordenacao;
+drop policy if exists coord_editar on public.coordenacao;
+drop policy if exists coord_apagar on public.coordenacao;
+create policy coord_ler on public.coordenacao for select using (public.eh_admin() or email = public.meu_email());
+create policy coord_criar on public.coordenacao for insert with check (public.pode_dar_papel(papel));
+create policy coord_editar on public.coordenacao for update using (public.pode_dar_papel(papel)) with check (public.pode_dar_papel(papel));
+create policy coord_apagar on public.coordenacao for delete using (public.pode_dar_papel(papel));
