@@ -71,7 +71,7 @@ function vInscrever() {
     return `<div class="curso${on ? ' on' : ''}${aberto ? ' aberto' : ''}"><button type="button" class="topo" data-act="exp" data-id="${esc(c.id)}" aria-expanded="${aberto}"><span class="tag">Turma aberta</span><div class="nm">${esc(c.nome)}</div><div class="meta">${resumo}</div></button>${det}
       <div class="cbtns"><button type="button" class="btn" data-act="exp" data-id="${esc(c.id)}">${aberto ? 'Menos informações' : 'Mais informações'}</button>${ja ? '<span class="ja">✓ Você já está inscrito</span>' : `<button type="button" class="btn pri" data-act="sel" data-id="${esc(c.id)}">${on ? '✓ Selecionado' : 'Inscrever-se'}</button>`}</div></div>`;
   }).join('');
-  const ints = fs.map(c => { const ja = jaInt.has(c.id), on = S.int.has(c.id); return `<button type="button" class="int${on ? ' on' : ''}${ja ? ' on ja' : ''}" data-act="int" data-id="${esc(c.id)}" aria-pressed="${on || ja}" ${ja ? 'disabled title="Já marcado"' : ''}><span class="box"></span>${esc(c.nome)}</button>`; }).join('');
+  const ints = fs.map(c => { const ja = jaInt.has(c.id), on = S.int.has(c.id); return `<button type="button" class="int${on ? ' on' : ''}${ja ? ' on ja' : ''}" data-act="int" data-id="${esc(c.id)}" aria-pressed="${on || ja}" ${ja ? 'disabled title="Já marcado"' : ''}><span class="box"></span><span>${esc(c.nome)}${c.inicio ? `<small class="idt">${esc(dataBR(c.inicio).slice(0, 5))} · ${esc(semana(c.inicio).split('-')[0])}</small>` : ''}</span></button>`; }).join('');
   const meus = S.minhas.map(m => ({ ...m, nome: (curso(m.curso_id) || {}).nome || 'Curso' }));
   const c = curso(S.sel), n = S.int.size;
   const a = S.aluno || {}, meta = (S.user && S.user.user_metadata) || {};
@@ -103,7 +103,7 @@ function vInscrever() {
  ${meus.length ? `<section class="panel" style="margin-bottom:18px"><h2>Seus cursos</h2><div class="list">${meus.map(m => `<div class="item"><div class="main nm">${esc(m.nome)}</div><span class="pill ${pcls(m.status)}">${esc(m.status === 'Avisado' ? 'Interesse' : m.status)}</span></div>`).join('')}</div></section>` : ''}
  <div class="grid2">
   <section>${cs.length ? `<h2>Turmas abertas</h2><div class="cursos" style="margin-bottom:22px">${lista}</div>` : ''}
-   ${fs.length ? `<h2>${cs.length ? 'Outros cursos' : '1. Escolha o curso'}</h2><div class="aviso">Marque os cursos que você tem interesse em fazer, quantos quiser. <b>Enviaremos as datas e horários assim que forem liberados.</b></div><div class="ints">${ints}</div>` : ''}
+   ${fs.length ? `<h2>${cs.length ? 'Outros cursos' : '1. Escolha o curso'}</h2><div class="aviso">Marque os cursos que você tem interesse em fazer, quantos quiser. A data prevista aparece embaixo de cada nome. <b>Enviaremos os horários e todas as informações pelo WhatsApp assim que as inscrições abrirem.</b></div><div class="ints">${ints}</div>` : ''}
    ${!cs.length && !fs.length ? '<div class="panel empty"><b>Nenhum curso no momento</b>Acompanhe o Instagram @institutoumbandar.</div>' : ''}</section>
   ${form}
  </div>`;

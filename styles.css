@@ -84,6 +84,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .int.on{border-color:var(--brand);background:var(--soft);color:var(--accent)}
 .int.on .box{background:var(--brand);border-color:var(--brand)}
 .int.on .box::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+.int .idt{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:1px}
+.int.on .idt{color:var(--accent)}
+.int{border-radius:14px}
 .int.ja{opacity:.6;cursor:default}
 .done{text-align:center;padding:36px 18px}
 .done .big{font-family:var(--disp);font-size:56px;color:var(--brand);line-height:1}
