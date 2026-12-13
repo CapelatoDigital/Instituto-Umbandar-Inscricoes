@@ -152,7 +152,7 @@ function linha(i, sts) {
   return `<div class="item"><div class="main"><div class="nm">${esc(a.nome || a.email)} <span class="pill ${pcls(i.status)}">${esc(i.status)}</span></div>
   <div class="sub">${esc((curso(i.curso_id) || {}).nome || '—')} · ${dh(i.criado_em)}</div>
   <div class="sub">${esc(a.whatsapp)}${a.email ? ' · ' + esc(a.email) : ''}${a.ja_fez ? ' · já fez curso: ' + esc(a.ja_fez) : ''}${a.como ? ' · veio por ' + esc(a.como) : ''}</div>
-  ${i.tipo === 'inscricao' && a.endereco ? `<div class="sub">${esc(a.endereco)}</div>` : ''}${i.obs ? `<div class="sub">Dúvida: ${esc(i.obs)}</div>` : ''}</div>
+  ${i.tipo === 'inscricao' && a.endereco ? `<div class="sub">${esc(a.endereco)}</div>` : ''}${i.obs ? `<div class="sub duvida"><b>Dúvida:</b> ${esc(i.obs)}</div>` : ''}</div>
   <div class="acts"><select data-act="status" data-id="${esc(i.id)}" aria-label="Status">${opts(sts, i.status)}</select>
   ${a.whatsapp ? `<a class="btn sm" href="${wa(a.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
   <button class="btn sm danger" data-act="excluir" data-id="${esc(i.id)}">${conf ? 'Confirmar' : 'Excluir'}</button></div></div>`;
@@ -191,7 +191,7 @@ function vInteresses() {
     return `<div class="pessoa"><div class="pinfo"><div class="nm">${esc(a.nome || a.email)}</div>
       <div class="sub">${esc(a.whatsapp)}${a.email ? ' · ' + esc(a.email) : ''}</div>
       <div class="sub">${[a.ja_fez ? 'já fez curso: ' + a.ja_fez : '', a.como ? 'veio por ' + a.como : '', 'desde ' + dataBR(p.ult)].filter(Boolean).map(esc).join(' · ')}</div>
-      ${duv.length ? `<div class="sub">Dúvida: ${duv.map(esc).join(' / ')}</div>` : ''}
+      ${duv.length ? `<div class="sub duvida"><b>Dúvida:</b> ${duv.map(esc).join(' / ')}</div>` : ''}
       <div class="pacts">${a.whatsapp ? `<a class="btn sm" href="${wa(a.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<span class="sub">${p.itens.length} ${p.itens.length > 1 ? 'cursos' : 'curso'}${av ? ` · ${av} avisado${av > 1 ? 's' : ''}` : ''}</span></div></div>
       <div class="cis">${chips}</div></div>`;
   };
